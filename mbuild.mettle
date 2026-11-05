@@ -27,14 +27,24 @@ fn deps() {
   mb_dep_path("font", "../font");
 }
 
-// fuzz: run the fuzz test with N rounds (default 500) in the safe
-// profile, where every memory access is bounds checked.
+// fuzz: run the fuzz test in the safe profile, where every memory access
+// is bounds checked: N batches (default 10) of 40 rounds, each batch with
+// its own seed. (Safe-mode checks grow slow in long runs, so batches stay
+// short; `mbuild test` runs 40 rounds in debug or release.)
 fn cmd_fuzz(a: MbArgs*) -> int32 {
-  var n: string = "500";
-  if (mb_nargs(a) > 0) { n = mb_arg(a, 0); }
+  var n: int32 = 10;
+  if (mb_nargs(a) > 0) {
+    var s: string = mb_arg(a, 0);
+    n = 0;
+    for i in 0..(int64)s.length { n = n * 10 + ((int32)s[i] - 48); }
+  }
   var rc: int32 = mb_sh("\"$MBUILD_EXE\" -p safe test fuzz");
   if (rc != 0) { return rc; }
-  return mb_sh(".mbuild/test-bins/linux/safe/fuzz " + n);
+  for i in 0..n {
+    rc = mb_sh(".mbuild/test-bins/linux/safe/fuzz 40 {1000 + i * 7919}");
+    if (rc != 0) { return rc; }
+  }
+  return 0;
 }
 
 // refs: draw tests/data/scenes.txt with cairo into tests/data/ref (needs

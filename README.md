@@ -65,7 +65,7 @@ mbuild run text -- /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf "Hello"
 ```
 mbuild test            # debug
 mbuild test -r         # release
-mbuild fuzz 500        # the fuzz test in the bounds-checked safe profile
+mbuild fuzz 10         # 10 x 40 fuzz rounds in the bounds-checked safe profile
 mbuild refs            # remake the cairo reference images (pycairo)
 ```
 

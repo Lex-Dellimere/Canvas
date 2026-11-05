@@ -84,7 +84,7 @@ fn add_edge(r: CanvasRaster*, x0: float32, y0: float32, x1: float32, y1: float32
 }
 
 /// Turns every contour of q into edges (each contour closed), dropping
-/// edges above or below the box [bx0, bx1) x [by0, by1).
+/// edges above, below or right of the box [bx0, bx1) x [by0, by1).
 export fn canvas_raster_edges(r: CanvasRaster*, q: CanvasPoly*, bx0: int32, by0: int32, bx1: int32, by1: int32) {
   r->nedges = 0;
   r->failed = false;
@@ -106,9 +106,9 @@ export fn canvas_raster_edges(r: CanvasRaster*, q: CanvasPoly*, bx0: int32, by0:
       if (!canvas_finite(ax) || !canvas_finite(ay) || !canvas_finite(bx) || !canvas_finite(by)) { continue; }
       if (ay <= fy0 && by <= fy0) { continue; }
       if (ay >= fy1 && by >= fy1) { continue; }
-      // wholly right of the box: only its winding matters, so make it a
-      // vertical edge on the box's right side
-      if (ax >= fx1 && bx >= fx1) { ax = fx1; bx = fx1; }
+      // wholly right of the box: it cannot change any pixel in the box
+      // (rows carry their last coverage to the right side themselves)
+      if (ax >= fx1 && bx >= fx1) { continue; }
       add_edge(r, ax, ay, bx, by);
     }
   }
@@ -286,6 +286,7 @@ fn redo_row(r: CanvasRaster*, nact: int64, bx0: int32, y: int32, w: int32, rule:
   var end: int32 = canvas_mini(h, w - 1);
   var fc: float32* = r->fcov;
   var inv: float32 = 1.0 / k;
+  var full: int32 = end;
   for i in 0..SUB {
     var a: float32* = b.acc + (int64)i * (int64)b.stride;
     var s: float32 = 0.0;
@@ -298,7 +299,15 @@ fn redo_row(r: CanvasRaster*, nact: int64, bx0: int32, y: int32, w: int32, rule:
     }
     x = canvas_maxi(end + 1, l);
     while (x <= h) { a[x] = 0.0; x = x + 1; }
+    // past the last edge this sub-row's coverage stays as it is
+    var v: float32 = rule_cov(s, rule) * inv;
+    if (v > 0.0 && end < w - 1) {
+      var x3: int32 = end + 1;
+      while (x3 < w) { fc[x3] = fc[x3] + v; x3 = x3 + 1; }
+      full = w - 1;
+    }
   }
+  end = full;
   var first: int32 = -1;
   var last: int32 = -1;
   var x2: int32 = l;
@@ -479,6 +488,12 @@ export fn canvas_raster_fill(r: CanvasRaster*, bx0: int32, by0: int32, bx1: int3
         }
         x = canvas_maxi(end + 1, lo);
         while (x <= hi) { a[x] = 0.0; x = x + 1; }
+        // past the last edge the coverage stays as it is
+        if (end < w - 1 && c != 0) {
+          memset(cov + end + 1, c, (int64)(w - 1 - end));
+          if (first < 0) { first = end + 1; }
+          last = w - 1;
+        }
       }
       // the pending row is the one just above: send it now
       if (pd.live && pd.y == y - 1) {

@@ -216,6 +216,19 @@ fn test_strokes() {
   t_near("dashes", stroke_svg(&f, "M5 20 H80", &st), 5.0 * 10.0 * 6.0, 0.05);
   st.dash_offset = 5.0;
   t_near("dash offset", stroke_svg(&f, "M5 20 H80", &st), (5.0 + 4.0 * 10.0 + 5.0) * 6.0, 0.05);
+  // dashes far off the pixmap are skipped, and the pattern stays in step
+  var off_path: string = "M5 20 H2005 V60 H5 L5 80 L1000005 85 L5 90";
+  var culled: float32 = stroke_svg(&f, off_path, &st);
+  var whole: CanvasPath;
+  var flat: CanvasPath;
+  canvas_svg_path(off_path, &flat);
+  canvas_stroke_to_path(&flat, &st, 0.01, &whole);
+  fix_reset(&f);
+  var pw: CanvasPaint = canvas_paint_hex(0x000000ff);
+  canvas_fill_path(&f.ctx, &whole, &pw, CANVAS_NONZERO);
+  t_near("culled dashes", culled, area(&f.pm), 0.5);
+  canvas_path_free(&whole);
+  canvas_path_free(&flat);
   var bad: float32[2] = [-1.0, 5.0];
   st.dashes = &bad[0];
   st.dash_offset = 0.0;

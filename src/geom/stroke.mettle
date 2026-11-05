@@ -19,6 +19,11 @@ export const CANVAS_CAP_BUTT: int32 = 0;
 export const CANVAS_CAP_ROUND: int32 = 1;
 export const CANVAS_CAP_SQUARE: int32 = 2;
 
+/// The most points a stroke outline may have; past it a stroke is refused
+/// (CANVAS_E_LIMIT), so absurd input (a huge width with tiny round-capped
+/// dashes) cannot eat all memory and time.
+export const CANVAS_MAX_OUTLINE: int64 = 4000000;
+
 export struct CanvasStroke {
   width: float32;        // 0 draws a hairline one device pixel wide
   miter_limit: float32;  // SVG's stroke-miterlimit; 0 means 4
@@ -309,6 +314,7 @@ export fn canvas_stroke_poly(k: CanvasStroker*, q: CanvasPoly*, st: CanvasStroke
       canvas_poly_close(out);
     }
     if (k->left.failed || k->right.failed) { return false; }
+    if (out->n > CANVAS_MAX_OUTLINE) { return false; }
   }
   return !out->failed;
 }

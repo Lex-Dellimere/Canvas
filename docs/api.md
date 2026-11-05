@@ -140,6 +140,10 @@ and miter limit 4 (SVG's defaults). Fields:
 | `miter_limit` | past this ratio a miter becomes a bevel (SVG `stroke-miterlimit`) |
 | `dashes`, `ndashes`, `dash_offset` | SVG `stroke-dasharray` / `stroke-dashoffset`; an odd list repeats, a negative value or zero total draws solid |
 
+A stroke that would need more than a million dashes, or an outline of
+more than `CANVAS_MAX_OUTLINE` (4 million) points, is refused with
+`CANVAS_E_LIMIT`. Dashes are only made near the visible area.
+
 Strokes are made in user space, so a non-uniform scale stretches the line
 like SVG and the HTML canvas do. `canvas_stroke_to_path(path, &st, tol,
 &out)` gives the outline as a path to fill with non-zero.

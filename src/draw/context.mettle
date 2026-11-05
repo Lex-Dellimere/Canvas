@@ -201,13 +201,38 @@ fn outline(ctx: CanvasContext*, path: CanvasPath*, st: CanvasStroke*) -> int32 {
   }
   var q: CanvasPoly* = &ctx->poly;
   if (dashed) {
-    if (!canvas_dash_poly(&ctx->poly, st->dashes, st->ndashes, st->dash_offset, dk, &ctx->poly2)) {
+    // dashes need only be made near the clip box, in the space dashing
+    // happens in (user space, or device space for hairlines)
+    var s: State* = top(ctx);
+    var cull: CanvasRect = canvas_rect_empty();
+    var mg: float32 = w * 0.5 * canvas_maxf(st->miter_limit, 1.5) + 2.0;
+    var inv: CanvasTransform = canvas_identity();
+    var use_cull: bool = true;
+    if (!hair) { use_cull = canvas_t_invert(m, &inv); }
+    var cx0: float32 = (float32)s->x0 - 2.0; var cy0: float32 = (float32)s->y0 - 2.0;
+    var cx1: float32 = (float32)s->x1 + 2.0; var cy1: float32 = (float32)s->y1 + 2.0;
+    var c0: CanvasPoint = canvas_t_point(inv, cx0, cy0);
+    var c1: CanvasPoint = canvas_t_point(inv, cx1, cy0);
+    var c2: CanvasPoint = canvas_t_point(inv, cx0, cy1);
+    var c3: CanvasPoint = canvas_t_point(inv, cx1, cy1);
+    canvas_rect_add(&cull, c0.x, c0.y);
+    canvas_rect_add(&cull, c1.x, c1.y);
+    canvas_rect_add(&cull, c2.x, c2.y);
+    canvas_rect_add(&cull, c3.x, c3.y);
+    cull.x0 = cull.x0 - mg; cull.y0 = cull.y0 - mg;
+    cull.x1 = cull.x1 + mg; cull.y1 = cull.y1 + mg;
+    var cp: CanvasRect* = &cull;
+    if (!use_cull) { cp = (CanvasRect*)0; }
+    if (!canvas_dash_poly(&ctx->poly, st->dashes, st->ndashes, st->dash_offset, dk, cp, &ctx->poly2)) {
       if (ctx->poly2.failed) { return CANVAS_E_MEM; }
-      return CANVAS_OK;
+      return CANVAS_E_LIMIT;    // more than a million dashes
     }
     q = &ctx->poly2;
   }
-  if (!canvas_stroke_poly(&ctx->stroker, q, st, w, tol, &ctx->outline)) { return CANVAS_E_MEM; }
+  if (!canvas_stroke_poly(&ctx->stroker, q, st, w, tol, &ctx->outline)) {
+    if (ctx->outline.n > CANVAS_MAX_OUTLINE) { canvas_poly_reset(&ctx->outline); return CANVAS_E_LIMIT; }
+    return CANVAS_E_MEM;
+  }
   if (!hair) {
     var o: CanvasPoly* = &ctx->outline;
     for i in 0..o->n {
@@ -243,7 +268,7 @@ export fn canvas_stroke_to_path(path: CanvasPath*, st: CanvasStroke*, tol: float
   if (canvas_flatten(path, canvas_identity(), tol, &q)) {
     var src: CanvasPoly* = &q;
     if (canvas_dash_ok(st->dashes, st->ndashes)) {
-      if (canvas_dash_poly(&q, st->dashes, st->ndashes, st->dash_offset, 1.0, &q2)) { src = &q2; }
+      if (canvas_dash_poly(&q, st->dashes, st->ndashes, st->dash_offset, 1.0, (CanvasRect*)0, &q2)) { src = &q2; }
     }
     if (!canvas_stroke_poly(&k, src, st, st->width, tol, &o)) { rc = CANVAS_E_MEM; }
     for c in 0..o.nconts {

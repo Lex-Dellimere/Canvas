@@ -97,9 +97,13 @@ decal, Skia's four tile modes.
 - `tests/fuzz_test.mettle` feeds random and broken SVG path data and
   random drawing (NaN, huge and tiny numbers, singular transforms, odd
   strokes and dashes, every paint and blend mode, clips) to random
-  pixmaps. 2000 rounds pass in debug and release, and `mbuild fuzz 500`
-  runs it in the bounds-checked `safe` profile. It found two hangs, now fixed: arcs with huge angles and dash
-  offsets too big to place.
+  pixmaps. 2000 rounds pass in debug and release, and 1000 rounds (25
+  batches of `mbuild fuzz`) in the bounds-checked `safe` profile. It found two hangs
+  (arcs with huge angles, dash offsets too big to place) and two cases of
+  runaway work (dashes along lines far off the pixmap, which are now
+  clipped to the visible area as Skia does, and absurd strokes, which now
+  stop at `CANVAS_MAX_OUTLINE` points or a million dashes with
+  `CANVAS_E_LIMIT`).
 - Every test passes in debug and release.
 
 ## Benchmarks
