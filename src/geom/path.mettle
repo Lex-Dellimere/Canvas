@@ -245,19 +245,16 @@ export fn canvas_svg_arc_to(p: CanvasPath*, rx_in: float32, ry_in: float32, xrot
 /// point to the arc's start.
 export fn canvas_ellipse_arc(p: CanvasPath*, cx: float32, cy: float32, rx: float32, ry: float32, rot: float32, a0: float32, a1: float32, ccw: bool) {
   if (rx < 0.0 || ry < 0.0) { return; }
+  if (!canvas_finite(a0) || !canvas_finite(a1) || !canvas_finite(rx) || !canvas_finite(ry)) { return; }
   var da: float32 = a1 - a0;
+  // as the HTML canvas spec says: a full turn or more draws the whole
+  // ellipse, anything else is taken modulo one turn in the given direction
   if (!ccw) {
     if (da >= CANVAS_TAU) { da = CANVAS_TAU; }
-    else {
-      while (da < 0.0) { da = da + CANVAS_TAU; }
-      while (da >= CANVAS_TAU) { da = da - CANVAS_TAU; }
-    }
+    else { da = da - CANVAS_TAU * canvas_floorf(da / CANVAS_TAU); }
   } else {
     if (-da >= CANVAS_TAU) { da = -CANVAS_TAU; }
-    else {
-      while (da > 0.0) { da = da - CANVAS_TAU; }
-      while (da <= -CANVAS_TAU) { da = da + CANVAS_TAU; }
-    }
+    else { da = da - CANVAS_TAU * canvas_ceilf(da / CANVAS_TAU); }
   }
   if (!canvas_finite(da)) { return; }
   var cr: float32 = canvas_cos(rot);

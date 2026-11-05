@@ -110,7 +110,14 @@ export fn canvas_blit_setup(b: CanvasBlit*, pm: CanvasPixmap*, mask: uint8*, p: 
 }
 
 @inline fn lut_at(b: CanvasBlit*, t: float32) -> uint32 {
-  var u: float32 = canvas_spread_t(t, b->g->spread);
+  var u: float32 = t;
+  var sp: int32 = b->g->spread;
+  if (sp == CANVAS_PAD) {
+    if (u < 0.0) { u = 0.0; }
+    if (u > 1.0) { u = 1.0; }
+  } else {
+    u = canvas_spread_t(t, sp);
+  }
   var i: int32 = (int32)(u * (float32)(CANVAS_LUT_SIZE - 1) + 0.5);
   return b->lut[i];
 }
@@ -186,6 +193,21 @@ fn shade(b: CanvasBlit*, x: int32, y: int32, n: int32) {
   var py: float32 = (float32)y + 0.5;
   if (b->kind == CANVAS_LINEAR) {
     var t: float32 = b->la * px + b->lb * py + b->lc;
+    if (b->g->spread == CANVAS_PAD) {
+      var k: float32 = (float32)(CANVAS_LUT_SIZE - 1);
+      var u: float32 = t * k + 0.5;
+      var du: float32 = b->la * k;
+      var top: float32 = k + 0.5;
+      var lut: uint32* = b->lut;
+      for i in 0..n {
+        var v: float32 = u;
+        if (v < 0.0) { v = 0.0; }
+        if (v > top) { v = top; }
+        out[i] = lut[(int32)v];
+        u = u + du;
+      }
+      return;
+    }
     for i in 0..n {
       out[i] = lut_at(b, t);
       t = t + b->la;
@@ -198,6 +220,7 @@ fn shade(b: CanvasBlit*, x: int32, y: int32, n: int32) {
   if (b->kind == CANVAS_RADIAL) {
     var g: CanvasGradient* = b->g;
     var a: float32 = b->ra;
+    var guess: float32 = 0.0;
     var lin: bool = canvas_absf(a) < 1.0e-6 * (b->rcdx * b->rcdx + b->rcdy * b->rcdy + b->rdr * b->rdr);
     for i in 0..n {
       var pdx: float32 = gx - g->x0;
@@ -205,21 +228,33 @@ fn shade(b: CanvasBlit*, x: int32, y: int32, n: int32) {
       var bb: float32 = pdx * b->rcdx + pdy * b->rcdy + g->r0 * b->rdr;
       var c: float32 = pdx * pdx + pdy * pdy - g->r0 * g->r0;
       var col: uint32 = 0;
-      if (lin) {
+      if (!lin) {
+        var disc0: float32 = bb * bb - a * c;
+        if (!(disc0 >= 0.0)) { guess = 0.0; }
+        if (disc0 >= 0.0) {
+          // the larger root first: with a > 0 it is (bb + sq) / a
+          // the root changes little from pixel to pixel, so two Newton
+          // steps from the last one are enough; start fresh when far off
+          var sq0: float32 = 0.0;
+          var q0: float32 = 0.0;
+          if (guess > 0.0) { q0 = disc0 / (guess * guess); }
+          if (q0 > 0.6 && q0 < 1.6) {
+            sq0 = 0.5 * (guess + disc0 / guess);
+            sq0 = 0.5 * (sq0 + disc0 / sq0);
+          } else {
+            sq0 = canvas_sqrt(disc0);
+          }
+          guess = sq0;
+          var hi0: float32 = (bb + sq0) / a;
+          var lo0: float32 = (bb - sq0) / a;
+          if (a < 0.0) { var tt: float32 = hi0; hi0 = lo0; lo0 = tt; }
+          if (g->r0 + hi0 * b->rdr >= 0.0) { col = lut_at(b, hi0); }
+          else if (g->r0 + lo0 * b->rdr >= 0.0) { col = lut_at(b, lo0); }
+        }
+      } else {
         if (bb != 0.0) {
           var w: float32 = c / (2.0 * bb);
           if (g->r0 + w * b->rdr >= 0.0) { col = lut_at(b, w); }
-        }
-      } else {
-        var disc: float32 = bb * bb - a * c;
-        if (disc >= 0.0) {
-          var sq: float32 = canvas_fsqrt(disc);
-          var w1: float32 = (bb + sq) / a;
-          var w2: float32 = (bb - sq) / a;
-          var hi: float32 = canvas_maxf(w1, w2);
-          var lo: float32 = canvas_minf(w1, w2);
-          if (g->r0 + hi * b->rdr >= 0.0) { col = lut_at(b, hi); }
-          else if (g->r0 + lo * b->rdr >= 0.0) { col = lut_at(b, lo); }
         }
       }
       out[i] = col;
@@ -274,6 +309,32 @@ export fn canvas_blit_span(ctx: rawptr, y: int32, x: int32, n: int32, cov: uint8
   if (!solid) { shade(b, x, y, n); }
   var src: uint32 = b->solid;
   if (bgra) { src = canvas_swap_rb(src); }
+  if (b->blend == CANVAS_SRC_OVER && solid && mrow == 0) {
+    // the common case: one color, no clip mask
+    var sa0: uint32 = src >> 24;
+    var i0: int32 = 0;
+    while (i0 < n) {
+      var c0: uint32 = (uint32)cov[i0];
+      if (c0 == 255) {
+        // a run of full coverage
+        var j0: int32 = i0;
+        while (j0 < n && cov[j0] == 255) { j0 = j0 + 1; }
+        if (sa0 == 255) {
+          while (i0 < j0) { row[i0] = src; i0 = i0 + 1; }
+        } else {
+          var inv0: uint32 = 255 - sa0;
+          while (i0 < j0) { row[i0] = src + scale4(row[i0], inv0); i0 = i0 + 1; }
+        }
+        continue;
+      }
+      if (c0 != 0) {
+        var s0: uint32 = scale4(src, c0);
+        row[i0] = s0 + scale4(row[i0], (uint32)255 - (s0 >> 24));
+      }
+      i0 = i0 + 1;
+    }
+    return;
+  }
   if (b->blend == CANVAS_SRC_OVER) {
     for i in 0..n {
       var c: uint32 = (uint32)cov[i];
@@ -286,8 +347,8 @@ export fn canvas_blit_span(ctx: rawptr, y: int32, x: int32, n: int32, cov: uint8
       }
       if (c != 255) { s = scale4(s, c); }
       var sa: uint32 = s >> 24;
+      if (sa == 0) { continue; }
       if (sa == 255) { row[i] = s; continue; }
-      if (s == 0) { continue; }
       row[i] = s + scale4(row[i], 255 - sa);
     }
     return;

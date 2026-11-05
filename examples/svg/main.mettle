@@ -1,0 +1,76 @@
+// svg: draws SVG path data into a PNG.
+//
+//   mbuild run svg -- "M10 10 L90 30 Q 60 90 10 60 Z" out.png [size] [fill] [stroke]
+//
+// fill and stroke are colors as RRGGBBAA hex; "-" for none.
+
+import "std/io";
+import "std/conv" as cv;
+import "canvas/image";
+
+fn hex(s: string) -> uint32 {
+  var v: uint32 = 0;
+  for i in 0..(int64)s.length {
+    var c: int32 = (int32)s[i];
+    var d: int32 = 0;
+    if (c >= 48 && c <= 57) { d = c - 48; }
+    else if (c >= 97 && c <= 102) { d = c - 87; }
+    else if (c >= 65 && c <= 70) { d = c - 55; }
+    v = (v << 4) | (uint32)d;
+  }
+  return v;
+}
+
+fn main(argc: int32, argv: cstring*) -> int32 {
+  if (argc < 3) {
+    println("usage: svg PATHDATA OUT.png [size] [fill RRGGBBAA|-] [stroke RRGGBBAA|-]");
+    return 2;
+  }
+  var d: string = cv.str_from_cstr(argv[1]);
+  var out: string = cv.str_from_cstr(argv[2]);
+  var size: int32 = 256;
+  if (argc > 3) {
+    var sz: int64 = 0;
+    var t: string = cv.str_from_cstr(argv[3]);
+    for i in 0..(int64)t.length { sz = sz * 10 + (int64)((int32)t[i] - 48); }
+    if (sz > 0 && sz <= 8192) { size = (int32)sz; }
+  }
+  var fill: string = "4060c0ff";
+  var stroke: string = "000000ff";
+  if (argc > 4) { fill = cv.str_from_cstr(argv[4]); }
+  if (argc > 5) { stroke = cv.str_from_cstr(argv[5]); }
+  var path: CanvasPath;
+  var rc: int32 = canvas_svg_path(d, &path);
+  if (rc != CANVAS_OK) { println("path data: {canvas_error_text(rc)} (drawing what came before)"); }
+  // fit the path into the image with a margin
+  var b: CanvasRect;
+  if (!canvas_path_bounds(&path, &b)) { println("empty path"); return 1; }
+  var bw: float32 = canvas_maxf(b.x1 - b.x0, 1.0e-3);
+  var bh: float32 = canvas_maxf(b.y1 - b.y0, 1.0e-3);
+  var k: float32 = (float32)size * 0.9 / canvas_maxf(bw, bh);
+  var pm: CanvasPixmap;
+  canvas_pixmap_new(&pm, size, size);
+  var ctx: CanvasContext;
+  canvas_init(&ctx, &pm);
+  canvas_clear(&ctx, canvas_hex(0xffffffff));
+  canvas_translate(&ctx, (float32)size * 0.5, (float32)size * 0.5);
+  canvas_scale(&ctx, k, k);
+  canvas_translate(&ctx, -(b.x0 + b.x1) * 0.5, -(b.y0 + b.y1) * 0.5);
+  if (fill != "-") {
+    var fp: CanvasPaint = canvas_paint_hex(hex(fill));
+    canvas_fill_path(&ctx, &path, &fp, CANVAS_NONZERO);
+  }
+  if (stroke != "-") {
+    var st: CanvasStroke = canvas_stroke(2.0 / k);
+    st.join = CANVAS_JOIN_ROUND;
+    var sp: CanvasPaint = canvas_paint_hex(hex(stroke));
+    canvas_stroke_path(&ctx, &path, &st, &sp);
+  }
+  rc = canvas_pixmap_save(&pm, out);
+  println("{out}: {canvas_error_text(rc)}");
+  canvas_path_free(&path);
+  canvas_free(&ctx);
+  canvas_pixmap_free(&pm);
+  if (rc != CANVAS_OK) { return 1; }
+  return 0;
+}

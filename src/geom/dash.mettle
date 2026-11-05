@@ -36,12 +36,18 @@ export fn canvas_dash_poly(q: CanvasPoly*, d: float32*, nd: int32, offset: float
   // pieces; refuse more than this many per contour
   var max_pieces: int64 = 1000000;
   // starting place in the pattern
-  var off: float32 = offset * k;
-  off = off - total * canvas_floorf(off / total);
+  var o64: float64 = (float64)offset * (float64)k;
+  if (!canvas_finite(offset)) { o64 = 0.0; }
+  var t64: float64 = (float64)total;
+  o64 = o64 - t64 * (float64)canvas_floorf((float32)(o64 / t64));
+  if (!(o64 >= 0.0 && o64 < t64)) { o64 = 0.0; }   // too big to place exactly
+  var off: float32 = (float32)o64;
   var start_i: int32 = 0;
-  while (off >= d[start_i % nd] * k && off > 0.0) {
+  var guard: int32 = 0;
+  while (off >= d[start_i % nd] * k && off > 0.0 && guard < n) {
     off = off - d[start_i % nd] * k;
     start_i = (start_i + 1) % n;
+    guard = guard + 1;
   }
   for c in 0..q->nconts {
     var ct: CanvasContour* = q->conts + c;
@@ -92,7 +98,6 @@ export fn canvas_dash_poly(q: CanvasPoly*, d: float32*, nd: int32, offset: float
     ended_on = on;
     // join the last dash of a closed contour onto the first
     if (ct->closed && started_on && ended_on && out->nconts - first_piece >= 2) {
-      var last: CanvasContour = out->conts[out->nconts - 1];
       var firstc: CanvasContour = out->conts[first_piece];
       // append the first piece's points (skipping its first) to the last piece
       for i in 1..firstc.count {
@@ -101,7 +106,6 @@ export fn canvas_dash_poly(q: CanvasPoly*, d: float32*, nd: int32, offset: float
         canvas_poly_add(out, xi, yi, out->flags[firstc.start + i]);
       }
       out->conts[first_piece].count = 0;
-      if (last.count == 0) { }
     } else if (ct->closed && started_on && ended_on && out->nconts - first_piece == 1 && pieces == 1) {
       // the whole contour is one dash: keep it closed
       canvas_poly_close(out);

@@ -132,7 +132,12 @@ fn draw_box(ctx: CanvasContext*, q: CanvasPoly*, bx0: int32*, by0: int32*, bx1: 
   var s: State* = top(ctx);
   if (q->n == 0) { return false; }
   var r: CanvasRect = canvas_rect_empty();
-  for i in 0..q->n { canvas_rect_add(&r, q->xy[i * 2], q->xy[i * 2 + 1]); }
+  for i in 0..q->n {
+    var x: float32 = q->xy[i * 2];
+    var y: float32 = q->xy[i * 2 + 1];
+    if (!canvas_finite(x) || !canvas_finite(y)) { return false; }
+    canvas_rect_add(&r, x, y);
+  }
   var x0: float32 = canvas_maxf(r.x0, (float32)s->x0);
   var y0: float32 = canvas_maxf(r.y0, (float32)s->y0);
   var x1: float32 = canvas_minf(r.x1, (float32)s->x1);

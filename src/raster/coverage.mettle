@@ -103,6 +103,7 @@ export fn canvas_raster_edges(r: CanvasRaster*, q: CanvasPoly*, bx0: int32, by0:
       var bx: float32 = clampc(base[j * 2]);
       var by: float32 = clampc(base[j * 2 + 1]);
       if (ay == by) { continue; }
+      if (!canvas_finite(ax) || !canvas_finite(ay) || !canvas_finite(bx) || !canvas_finite(by)) { continue; }
       if (ay <= fy0 && by <= fy0) { continue; }
       if (ay >= fy1 && by >= fy1) { continue; }
       // wholly right of the box: only its winding matters, so make it a
@@ -157,8 +158,8 @@ fn acc_piece(b: Band*, x0: float32, y0: float32, x1: float32, y1: float32) {
   if (ax > maxx) { ax = maxx; } if (bx > maxx) { bx = maxx; }
   var dxdy: float32 = (bx - ax) / (by - ay);
   var x: float32 = ax;
-  var ystart: int32 = canvas_floor_i(ay);
-  if (ay < 0.0) { x = x - ay * dxdy; ystart = 0; }
+  var ystart: int32 = 0;
+  if (ay < 0.0) { x = x - ay * dxdy; } else { ystart = canvas_floor_i(ay); }
   var yend: int32 = canvas_ceil_i(by);
   if (yend > b->h) { yend = b->h; }
   var stride: int32 = b->stride;
@@ -268,8 +269,11 @@ fn redo_row(r: CanvasRaster*, nact: int64, bx0: int32, y: int32, w: int32, rule:
   var fx0: float32 = (float32)bx0;
   var fy: float32 = (float32)y;
   var k: float32 = (float32)SUB;
+  var fy1: float32 = fy + 1.0;
   for i in 0..nact {
     var e: CanvasEdge* = r->edges + r->active[i];
+    if (e->top >= fy1) { continue; }
+    if (e->y0 <= fy && e->y1 <= fy) { continue; }
     acc_line(&b, e->x0 - fx0, (e->y0 - fy) * k, e->x1 - fx0, (e->y1 - fy) * k);
   }
   var l: int32 = w + 2;
@@ -445,12 +449,29 @@ export fn canvas_raster_fill(r: CanvasRaster*, bx0: int32, by0: int32, bx1: int3
         var end: int32 = canvas_mini(hi, w - 1);
         var s: float32 = 0.0;
         var x: int32 = lo;
+        var c: int32 = 0;
         while (x <= end) {
-          s = s + a[x];
+          var d: float32 = a[x];
+          if (d == 0.0 && x > lo) {
+            // no edge here: the coverage carries on unchanged, so fill
+            // the whole run at once (the inside of a shape)
+            var j: int32 = x + 1;
+            while (j <= end && a[j] == 0.0) { j = j + 1; }
+            memset(cov + x, c, (int64)(j - x));
+            if (c != 0) { last = j - 1; }
+            x = j;
+            continue;
+          }
+          s = s + d;
           a[x] = 0.0;
           if (s > 1.001 || s < -1.001) { over = true; }
-          var v: float32 = rule_cov(s, rule);
-          var c: int32 = (int32)(v * 255.0 + 0.5);
+          var v: float32 = s;
+          if (v < 0.0) { v = -v; }
+          if (rule == CANVAS_EVENODD) {
+            if (v > 2.0) { v = v - 2.0 * (float32)canvas_floor_i(v * 0.5); }
+            if (v > 1.0) { v = 2.0 - v; }
+          } else if (v > 1.0) { v = 1.0; }
+          c = (int32)(v * 255.0 + 0.5);
           if (!aa) { c = 0; if (v >= 0.5) { c = 255; } }
           cov[x] = (uint8)c;
           if (c != 0) { if (first < 0) { first = x; } last = x; }

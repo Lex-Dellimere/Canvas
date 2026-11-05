@@ -1,0 +1,107 @@
+// Benchmark: the same drawing work as tools/bench_ref.py does with cairo.
+// Run with `mbuild bench` (release build). Times are the best of 5 runs.
+
+import "std/io";
+import "std/bench";
+import "canvas/canvas";
+
+var g_seed: uint32 = 1;
+fn rnd() -> float32 {
+  g_seed = g_seed * 1664525 + 1013904223;
+  return (float32)(g_seed >> 8) / 16777216.0;
+}
+
+const W: int32 = 1024;
+const H: int32 = 768;
+
+fn circles(ctx: CanvasContext*, path: CanvasPath*) {
+  g_seed = 1;
+  for i in 0..2000 {
+    canvas_path_reset(path);
+    canvas_circle(path, rnd() * 1024.0, rnd() * 768.0, 5.0 + rnd() * 45.0);
+    var p: CanvasPaint = canvas_paint(canvas_rgba(rnd(), rnd(), rnd(), 0.6));
+    canvas_fill_path(ctx, path, &p, CANVAS_NONZERO);
+  }
+}
+
+fn polyline(ctx: CanvasContext*, path: CanvasPath*) {
+  g_seed = 2;
+  canvas_path_reset(path);
+  var y: float32 = 384.0;
+  for i in 0..20000 {
+    y = y + (rnd() - 0.5) * 20.0;
+    if (y < 10.0) { y = 10.0; }
+    if (y > 758.0) { y = 758.0; }
+    var x: float32 = (float32)i * 1024.0 / 20000.0;
+    if (i == 0) { canvas_move_to(path, x, y); } else { canvas_line_to(path, x, y); }
+  }
+  var st: CanvasStroke = canvas_stroke(1.5);
+  var p: CanvasPaint = canvas_paint_hex(0x2060c0ff);
+  canvas_stroke_path(ctx, path, &st, &p);
+}
+
+fn curves(ctx: CanvasContext*, path: CanvasPath*) {
+  g_seed = 3;
+  var st: CanvasStroke = canvas_stroke(4.0);
+  st.join = CANVAS_JOIN_ROUND;
+  st.cap = CANVAS_CAP_ROUND;
+  for i in 0..200 {
+    canvas_path_reset(path);
+    canvas_move_to(path, rnd() * 1024.0, rnd() * 768.0);
+    canvas_cubic_to(path, rnd() * 1024.0, rnd() * 768.0, rnd() * 1024.0, rnd() * 768.0, rnd() * 1024.0, rnd() * 768.0);
+    var p: CanvasPaint = canvas_paint(canvas_rgba(rnd(), rnd(), rnd(), 1.0));
+    canvas_stroke_path(ctx, path, &st, &p);
+  }
+}
+
+fn gradients(ctx: CanvasContext*, path: CanvasPath*) {
+  var g: CanvasGradient;
+  canvas_linear_gradient(&g, 0.0, 0.0, 1024.0, 768.0);
+  canvas_gradient_add_stop(&g, 0.0, canvas_hex(0xff0000ff));
+  canvas_gradient_add_stop(&g, 0.5, canvas_hex(0x00ff00ff));
+  canvas_gradient_add_stop(&g, 1.0, canvas_hex(0x0000ffff));
+  var r: CanvasGradient;
+  canvas_radial_gradient(&r, 400.0, 300.0, 10.0, 512.0, 384.0, 500.0);
+  canvas_gradient_add_stop(&r, 0.0, canvas_hex(0xffffffff));
+  canvas_gradient_add_stop(&r, 1.0, canvas_hex(0x00000080));
+  for i in 0..10 {
+    var p: CanvasPaint = canvas_paint_gradient(&g);
+    canvas_fill_rect(ctx, 0.0, 0.0, 1024.0, 768.0, &p);
+    var q: CanvasPaint = canvas_paint_gradient(&r);
+    canvas_fill_rect(ctx, 0.0, 0.0, 1024.0, 768.0, &q);
+  }
+  canvas_gradient_free(&g);
+  canvas_gradient_free(&r);
+}
+
+fn run(name: string, which: int32, pm: CanvasPixmap*, ctx: CanvasContext*, path: CanvasPath*) {
+  var best: int64 = 9000000000;
+  for k in 0..5 {
+    canvas_pixmap_fill(pm, canvas_hex(0xffffffff));
+    var t0: int64 = bench_time_us();
+    if (which == 0) { circles(ctx, path); }
+    else if (which == 1) { polyline(ctx, path); }
+    else if (which == 2) { curves(ctx, path); }
+    else { gradients(ctx, path); }
+    var t: int64 = bench_time_us() - t0;
+    if (t < best) { best = t; }
+  }
+  println("{name}: {best / 1000}.{(best / 100) % 10} ms");
+}
+
+fn main() -> int32 {
+  var pm: CanvasPixmap;
+  canvas_pixmap_new(&pm, W, H);
+  var ctx: CanvasContext;
+  canvas_init(&ctx, &pm);
+  var path: CanvasPath;
+  println("canvas, 1024 x 768:");
+  run("2000 circles, filled", 0, &pm, &ctx, &path);
+  run("20000-point polyline, stroked", 1, &pm, &ctx, &path);
+  run("200 cubics, stroked round", 2, &pm, &ctx, &path);
+  run("20 full gradient fills", 3, &pm, &ctx, &path);
+  canvas_path_free(&path);
+  canvas_free(&ctx);
+  canvas_pixmap_free(&pm);
+  return 0;
+}

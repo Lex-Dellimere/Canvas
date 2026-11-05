@@ -1,12 +1,36 @@
 # canvas: notes for AI coding agents (plain text, shipped with the package)
 
 ## What it is for
+2D vector drawing on the CPU into premultiplied RGBA/BGRA pixmaps: paths, fills
+(non-zero, even-odd), strokes (joins, caps, dashes), transforms, clips, gradients,
+image patterns, W3C blend modes, SVG path data, text (font), PNG output (Etch).
 
 ## Main API
+import "canvas/canvas" (drawing), "canvas/text" (+ font), "canvas/image" (+ Etch).
+Full list: docs/api.md.
+- canvas_pixmap_new(&pm, w, h); canvas_init(&ctx, &pm); ... canvas_free(&ctx); canvas_pixmap_free(&pm).
+- var p: CanvasPath; (zeroed = empty) canvas_move_to/line_to/quad_to/cubic_to/close,
+  canvas_svg_path("M0 0 L10 10 Z", &p), canvas_rect/circle/round_rect; canvas_path_free(&p).
+- var paint: CanvasPaint = canvas_paint_hex(0xRRGGBBAA); paint.blend, paint.opacity,
+  paint.gradient = &g (CanvasGradient), paint.pattern = &pt (CanvasPattern).
+- canvas_fill_path(&ctx, &p, &paint, CANVAS_NONZERO | CANVAS_EVENODD).
+- var st: CanvasStroke = canvas_stroke(width); st.join/cap/miter_limit/dashes/ndashes/dash_offset;
+  canvas_stroke_path(&ctx, &p, &st, &paint).
+- canvas_save/restore, canvas_translate/scale/rotate/set_transform, canvas_clip_path/clip_rect.
+- canvas_fill_text(&ctx, &face, "text", x, y_baseline, px, &paint) with a font FontFace.
+- canvas_pixmap_save(&pm, "out.png"), canvas_pixmap_load, canvas_pixmap_encode_png(&pm, &buf).
 
 ## Conventions
+- Status codes: CANVAS_OK (0) or negative CANVAS_E_*; canvas_error_text(rc).
+- Pixels are premultiplied; canvas_pixmap_get returns red in the low byte whatever the order.
+- Angles in radians; canvas_rotation is clockwise on screen (y points down).
+- Gradient and pattern coordinates are in user space at draw time.
 
 ## Traps
+- Free every CanvasPath, CanvasGradient, CanvasContext and CanvasPixmap you make.
+- A CanvasPattern borrows its pixmap; keep the pixmap alive while drawing with it.
+- Blend modes touch only pixels under the shape (Skia style, not HTML canvas global composite).
+- Stroke width 0 is a one-pixel hairline, not "no stroke".
 
 # >>> mbuild: AGENT.rules of this project's dependencies (generated)
 # read a dependency's file before using it

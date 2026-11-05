@@ -1,0 +1,81 @@
+// Text: glyphs drawn by canvas match font's own rasteriser to within 32
+// levels (both use exact areas; curves are flattened differently), and
+// shaping (ligatures, kerning) reaches the page. Skipped when DejaVu Sans
+// is not installed.
+
+import "std/io";
+import "std/mem";
+import "font/font";
+import "canvas/text";
+import "tutil";
+import "std/conv" as cv;
+
+fn read_font(path: cstring, n: int64*) -> uint8* {
+  var f: cstring = fopen(path, "rb");
+  if (f == 0) { return (uint8*)0; }
+  var cap: int64 = 8000000;
+  var data: uint8* = (uint8*)malloc(cap);
+  *n = fread((cstring)data, 1, cap, f);
+  fclose(f);
+  return data;
+}
+
+fn main() -> int32 {
+  var n: int64 = 0;
+  var data: uint8* = read_font("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", &n);
+  if (data == 0) {
+    println("text: DejaVu Sans not found, skipped");
+    return 0;
+  }
+  var face: FontFace;
+  t_eq("font", (int64)font_init(&face, data, n, 0), (int64)FONT_OK);
+  var pm: CanvasPixmap;
+  canvas_pixmap_new(&pm, 200, 80);
+  var ctx: CanvasContext;
+  canvas_init(&ctx, &pm);
+  var paint: CanvasPaint = canvas_paint_hex(0x000000ff);
+  var chars: string = "agQ&@";
+  var worst: int32 = 0;
+  for k in 0..(int64)chars.length {
+    canvas_pixmap_fill(&pm, canvas_hex(0));
+    var one: string = cv.str_slice(chars, k, 1);
+    t_eq("fill text", (int64)canvas_fill_text(&ctx, &face, one, 40.0, 60.0, 48.0, &paint), 0);
+    var g: int32 = font_glyph_index(&face, (uint32)chars[k]);
+    var bmp: FontBitmap;
+    t_ok("bitmap", font_glyph_bitmap(&face, g, 48.0, &bmp));
+    var big: int32 = 0;
+    for y in 0..bmp.h {
+      for x in 0..bmp.w {
+        var want: int32 = (int32)bmp.data[(int64)y * (int64)bmp.w + (int64)x];
+        var got: int32 = (int32)(canvas_pixmap_get(&pm, 40 + bmp.x + x, 60 + bmp.y + y) >> 24);
+        var d: int32 = got - want;
+        if (d < 0) { d = -d; }
+        if (d > worst) { worst = d; }
+        if (d > 32) { big = big + 1; }
+      }
+    }
+    t_ok("glyph {one} matches font's rasteriser ({big} pixels off)", big == 0);
+    font_bitmap_free(&bmp);
+  }
+  println("worst glyph difference {worst}");
+  // "fi" is one ligature glyph in DejaVu Sans, so it is narrower than f + i
+  var wfi: float32 = canvas_measure_text(&face, "fi", 40.0);
+  var wf: float32 = canvas_measure_text(&face, "f", 40.0);
+  var wi: float32 = canvas_measure_text(&face, "i", 40.0);
+  t_ok("measure", wf > 0.0 && wi > 0.0);
+  t_ok("ligature", wfi <= wf + wi + 0.01);
+  // kerning: "AV" is tighter than A + V
+  t_ok("kerning", canvas_measure_text(&face, "AV", 40.0) < canvas_measure_text(&face, "A", 40.0) + canvas_measure_text(&face, "V", 40.0));
+  var path: CanvasPath;
+  var adv: float32 = canvas_text_path(&face, "Hello", 0.0, 0.0, 20.0, &path);
+  t_near("text path advance", adv, canvas_measure_text(&face, "Hello", 20.0), 0.001);
+  t_ok("text path has outlines", path.nverbs > 20);
+  var st: CanvasStroke = canvas_stroke(1.0);
+  t_eq("stroke text", (int64)canvas_stroke_text(&ctx, &face, "Hi", 5.0, 50.0, 30.0, &st, &paint), 0);
+  t_eq("bad face", (int64)canvas_fill_text(&ctx, (FontFace*)0, "x", 0.0, 0.0, 10.0, &paint), (int64)CANVAS_E_ARG);
+  canvas_path_free(&path);
+  canvas_free(&ctx);
+  canvas_pixmap_free(&pm);
+  free(data);
+  return t_done("text");
+}

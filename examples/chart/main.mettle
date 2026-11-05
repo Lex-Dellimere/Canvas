@@ -1,0 +1,76 @@
+// chart: a small line chart with a gradient area, dashed grid lines and
+// round markers, saved as chart.png.
+//
+//   mbuild run chart
+
+import "std/io";
+import "canvas/image";
+
+fn main() -> int32 {
+  var pm: CanvasPixmap;
+  canvas_pixmap_new(&pm, 640, 360);
+  var ctx: CanvasContext;
+  canvas_init(&ctx, &pm);
+  canvas_clear(&ctx, canvas_hex(0xffffffff));
+
+  // grid
+  var grid: CanvasStroke = canvas_stroke(1.0);
+  var dash: float32[2] = [4.0, 4.0];
+  grid.dashes = &dash[0];
+  grid.ndashes = 2;
+  var gray: CanvasPaint = canvas_paint_hex(0xc8c8c8ff);
+  var path: CanvasPath;
+  for i in 0..6 {
+    var y: float32 = 40.5 + (float32)i * 56.0;
+    canvas_move_to(&path, 40.0, y);
+    canvas_line_to(&path, 620.0, y);
+  }
+  canvas_stroke_path(&ctx, &path, &grid, &gray);
+
+  // the data as a line
+  var vals: float32[12] = [0.2, 0.35, 0.3, 0.55, 0.5, 0.7, 0.62, 0.8, 0.74, 0.9, 0.85, 0.95];
+  canvas_path_reset(&path);
+  for i in 0..12 {
+    var x: float32 = 40.0 + (float32)i * 52.7;
+    var y: float32 = 320.0 - vals[i] * 280.0;
+    if (i == 0) { canvas_move_to(&path, x, y); } else { canvas_line_to(&path, x, y); }
+  }
+  // area under the line: the same points closed down to the axis
+  var area: CanvasPath;
+  canvas_path_append(&area, &path);
+  canvas_line_to(&area, 40.0 + 11.0 * 52.7, 320.0);
+  canvas_line_to(&area, 40.0, 320.0);
+  canvas_close(&area);
+  var g: CanvasGradient;
+  canvas_linear_gradient(&g, 0.0, 40.0, 0.0, 320.0);
+  canvas_gradient_add_stop(&g, 0.0, canvas_hex(0x3a7bd580));
+  canvas_gradient_add_stop(&g, 1.0, canvas_hex(0x3a7bd500));
+  var fill: CanvasPaint = canvas_paint_gradient(&g);
+  canvas_fill_path(&ctx, &area, &fill, CANVAS_NONZERO);
+
+  var line: CanvasStroke = canvas_stroke(3.0);
+  line.join = CANVAS_JOIN_ROUND;
+  line.cap = CANVAS_CAP_ROUND;
+  var blue: CanvasPaint = canvas_paint_hex(0x3a7bd5ff);
+  canvas_stroke_path(&ctx, &path, &line, &blue);
+
+  // points
+  var dot: CanvasPath;
+  for i in 0..12 {
+    canvas_circle(&dot, 40.0 + (float32)i * 52.7, 320.0 - vals[i] * 280.0, 4.5);
+  }
+  var white: CanvasPaint = canvas_paint_hex(0xffffffff);
+  canvas_fill_path(&ctx, &dot, &white, CANVAS_NONZERO);
+  var ring: CanvasStroke = canvas_stroke(2.0);
+  canvas_stroke_path(&ctx, &dot, &ring, &blue);
+
+  var rc: int32 = canvas_pixmap_save(&pm, "chart.png");
+  println("chart.png: {canvas_error_text(rc)}");
+  canvas_gradient_free(&g);
+  canvas_path_free(&dot);
+  canvas_path_free(&area);
+  canvas_path_free(&path);
+  canvas_free(&ctx);
+  canvas_pixmap_free(&pm);
+  return 0;
+}

@@ -1,0 +1,16 @@
+// canvas/text and canvas/image in one program (Etch and font together).
+import "std/io";
+import "canvas/text";
+import "canvas/image";
+import "tutil";
+fn main() -> int32 {
+  var pm: CanvasPixmap;
+  canvas_pixmap_new(&pm, 4, 4);
+  var buf: EtchBuf;
+  t_eq("encode png", (int64)canvas_pixmap_encode_png(&pm, &buf), 0);
+  t_ok("png bytes", buf.len > 8);
+  etch_buf_free(&buf);
+  canvas_pixmap_free(&pm);
+  t_eq("no face", (int64)canvas_measure_text((FontFace*)0, "x", 10.0), 0);
+  return t_done("both");
+}

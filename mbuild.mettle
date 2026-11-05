@@ -1,8 +1,9 @@
 // mbuild.mettle: the project file for canvas. `mbuild help` lists its commands.
 //
-// Layout: src/canvas.mettle is the facade; modules sit in src/core,
-// src/geom, src/raster, src/paint and src/io. Tests are
-// tests/<name>_test.mettle, run with `mbuild test` and `mbuild test -r`.
+// Layout: src/canvas.mettle, src/text.mettle and src/image.mettle are the
+// entry points; modules sit in src/core, src/geom, src/raster, src/paint,
+// src/draw and src/io. Tests are tests/<name>_test.mettle, run with
+// `mbuild test` and `mbuild test -r`; examples are in examples/.
 import "mbuild/api";
 
 fn project() {
@@ -11,6 +12,10 @@ fn project() {
   mb_meta("license", "Apache-2.0");
   mb_meta("repository", "https://github.com/Lex-Dellimere/Canvas");
   mb_import_root("src");
+  mb_bin("chart", "examples/chart/main.mettle");
+  mb_bin("svg", "examples/svg/main.mettle");
+  mb_bin("text", "examples/text/main.mettle");
+  mb_bin("bench", "bench/main.mettle");
   // `mbuild -p safe test`: every memory access is bounds checked.
   mb_profile("safe");
   mb_inherits("release");
@@ -20,4 +25,27 @@ fn project() {
 fn deps() {
   mb_dep_path("etch", "../etch");
   mb_dep_path("font", "../font");
+}
+
+// fuzz: run the fuzz test with N rounds (default 500) in the safe
+// profile, where every memory access is bounds checked.
+fn cmd_fuzz(a: MbArgs*) -> int32 {
+  var n: string = "500";
+  if (mb_nargs(a) > 0) { n = mb_arg(a, 0); }
+  var rc: int32 = mb_sh("\"$MBUILD_EXE\" -p safe test fuzz");
+  if (rc != 0) { return rc; }
+  return mb_sh(".mbuild/test-bins/linux/safe/fuzz " + n);
+}
+
+// refs: draw tests/data/scenes.txt with cairo into tests/data/ref (needs
+// pycairo, numpy and Pillow).
+fn cmd_refs(a: MbArgs*) -> int32 {
+  return mb_sh("python3 tools/refs.py");
+}
+
+// bench: time canvas (release build), then cairo if pycairo is installed.
+fn cmd_bench(a: MbArgs*) -> int32 {
+  var rc: int32 = mb_sh("\"$MBUILD_EXE\" run -r bench");
+  if (rc != 0) { return rc; }
+  return mb_sh("python3 tools/bench_ref.py 2>/dev/null || true");
 }

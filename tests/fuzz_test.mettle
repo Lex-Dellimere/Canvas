@@ -1,0 +1,173 @@
+// Fuzzing: random and broken SVG path data, and random drawing (paths with
+// huge, tiny and non-finite numbers, any transform, stroke, dash, paint,
+// blend mode and clip) on random pixmaps. Nothing may crash, and every
+// pixel must stay a valid premultiplied color. Rounds: first argument
+// (default 40), and any second argument prints each round. `mbuild fuzz
+// N` runs it in the safe profile.
+
+import "std/io";
+import "std/mem";
+import "std/conv" as cv;
+import "canvas/canvas";
+import "tutil";
+
+var g_verbose: bool = false;
+
+fn rnd(n: int32) -> int32 { return (int32)(t_rand() % (uint64)n); }
+
+// A coordinate: mostly ordinary, sometimes extreme or not a number.
+fn coord(size: float32) -> float32 {
+  var k: int32 = rnd(40);
+  if (k == 0) { var z: float32 = 0.0; return z / z; }
+  if (k == 1) { return 1.0e30; }
+  if (k == 2) { return -1.0e30; }
+  if (k == 3) { return 1.0e-30; }
+  if (k == 4) { return t_randf(-1.0e6, 1.0e6); }
+  return t_randf(-size * 0.5, size * 1.5);
+}
+
+const ALPHA: string = "MmLlHhVvCcSsQqTtAaZz0123456789.-+eE, \t01";
+
+fn fuzz_svg(buf: uint8*) {
+  var n: int32 = rnd(120);
+  var mode: int32 = rnd(3);
+  for i in 0..n {
+    if (mode == 0) { buf[i] = (uint8)rnd(256); }
+    else { buf[i] = (uint8)ALPHA[rnd((int32)ALPHA.length)]; }
+  }
+  var p: CanvasPath;
+  var rc: int32 = canvas_svg_path_bytes(buf, (int64)n, &p);
+  t_ok("svg rc", rc == CANVAS_OK || rc == CANVAS_E_PARSE);
+  canvas_path_free(&p);
+}
+
+fn random_path(p: CanvasPath*, size: float32) {
+  var n: int32 = 1 + rnd(12);
+  for i in 0..n {
+    var k: int32 = rnd(10);
+    if (k == 0) { canvas_move_to(p, coord(size), coord(size)); }
+    else if (k <= 3) { canvas_line_to(p, coord(size), coord(size)); }
+    else if (k == 4) { canvas_quad_to(p, coord(size), coord(size), coord(size), coord(size)); }
+    else if (k == 5) { canvas_cubic_to(p, coord(size), coord(size), coord(size), coord(size), coord(size), coord(size)); }
+    else if (k == 6) { canvas_svg_arc_to(p, coord(size), coord(size), coord(360.0), rnd(2) == 0, rnd(2) == 0, coord(size), coord(size)); }
+    else if (k == 7) { canvas_arc(p, coord(size), coord(size), coord(size), coord(10.0), coord(10.0), rnd(2) == 0); }
+    else if (k == 8) { canvas_arc_to(p, coord(size), coord(size), coord(size), coord(size), coord(size)); }
+    else { canvas_close(p); }
+  }
+}
+
+fn random_transform(size: float32) -> CanvasTransform {
+  var k: int32 = rnd(6);
+  if (k == 0) { return canvas_identity(); }
+  if (k == 1) { return canvas_scaling(0.0, t_randf(-2.0, 2.0)); }
+  if (k == 2) { return canvas_matrix(coord(4.0), coord(4.0), coord(4.0), coord(4.0), coord(size), coord(size)); }
+  return canvas_matrix(t_randf(-3.0, 3.0), t_randf(-1.0, 1.0), t_randf(-1.0, 1.0), t_randf(-3.0, 3.0), t_randf(-size, size), t_randf(-size, size));
+}
+
+fn check_pixels(pm: CanvasPixmap*) -> bool {
+  for y in 0..pm->height {
+    for x in 0..pm->width {
+      var p: uint32 = canvas_pixmap_get(pm, x, y);
+      var a: uint32 = p >> 24;
+      if ((p & 255) > a || ((p >> 8) & 255) > a || ((p >> 16) & 255) > a) { return false; }
+    }
+  }
+  return true;
+}
+
+fn fuzz_draw(src: CanvasPixmap*) {
+  var pm: CanvasPixmap;
+  var w: int32 = 1 + rnd(64);
+  var h: int32 = 1 + rnd(64);
+  canvas_pixmap_new(&pm, w, h);
+  if (rnd(3) == 0) { pm.order = CANVAS_BGRA; }
+  var ctx: CanvasContext;
+  canvas_init(&ctx, &pm);
+  var size: float32 = (float32)canvas_maxi(w, h);
+  var path: CanvasPath;
+  var g: CanvasGradient;
+  var pt: CanvasPattern;
+  var dashes: float32[6];
+  for step in 0..6 {
+    canvas_path_reset(&path);
+    random_path(&path, size);
+    if (rnd(4) == 0) { canvas_set_transform(&ctx, random_transform(size)); }
+    var paint: CanvasPaint = canvas_paint(canvas_rgba(t_randf(0.0, 1.0), t_randf(0.0, 1.0), t_randf(0.0, 1.0), t_randf(0.0, 1.0)));
+    paint.blend = rnd(CANVAS_BLEND_COUNT + 2) - 1;
+    paint.opacity = t_randf(-0.2, 1.2);
+    paint.anti_alias = rnd(4) != 0;
+    var kind: int32 = rnd(5);
+    if (kind == 1 || kind == 2 || kind == 3) {
+      if (kind == 1) { canvas_linear_gradient(&g, coord(size), coord(size), coord(size), coord(size)); }
+      else if (kind == 2) { canvas_radial_gradient(&g, coord(size), coord(size), coord(size), coord(size), coord(size), coord(size)); }
+      else { canvas_sweep_gradient(&g, coord(size), coord(size), coord(10.0)); }
+      canvas_gradient_spread(&g, rnd(4));
+      var ns: int32 = rnd(5);
+      for i in 0..ns { canvas_gradient_add_stop(&g, t_randf(-0.5, 1.5), canvas_rgba(t_randf(0.0, 1.0), 0.5, 0.2, t_randf(0.0, 1.0))); }
+      if (rnd(4) == 0) { canvas_gradient_transform(&g, random_transform(size)); }
+      paint.gradient = &g;
+    } else if (kind == 4) {
+      canvas_pattern(&pt, src);
+      pt.spread_x = rnd(4);
+      pt.spread_y = rnd(4);
+      pt.filter = rnd(2);
+      pt.m = random_transform(8.0);
+      paint.pattern = &pt;
+    }
+    var what: int32 = rnd(6);
+    if (what <= 1) {
+      canvas_fill_path(&ctx, &path, &paint, rnd(2));
+    } else if (what <= 3) {
+      var st: CanvasStroke = canvas_stroke(t_randf(0.0, size * 0.3));
+      if (rnd(8) == 0) { st.width = 0.0; }
+      if (rnd(16) == 0) { st.width = 1.0e5; }
+      st.join = rnd(3);
+      st.cap = rnd(3);
+      st.miter_limit = t_randf(0.0, 20.0);
+      if (rnd(3) == 0) {
+        var nd: int32 = 1 + rnd(6);
+        for i in 0..nd { dashes[i] = t_randf(-1.0, 10.0); if (rnd(4) == 0) { dashes[i] = 0.0; } }
+        st.dashes = &dashes[0];
+        st.ndashes = nd;
+        st.dash_offset = coord(20.0);
+      }
+      canvas_stroke_path(&ctx, &path, &st, &paint);
+    } else if (what == 4) {
+      if (rnd(2) == 0) { canvas_save(&ctx); }
+      canvas_clip_path(&ctx, &path, rnd(2));
+      if (rnd(3) == 0) { canvas_clip_rect(&ctx, coord(size), coord(size), coord(size), coord(size)); }
+    } else {
+      canvas_draw_pixmap(&ctx, src, coord(size), coord(size), &paint);
+      if (rnd(3) == 0) { canvas_restore(&ctx); }
+    }
+    canvas_gradient_free(&g);
+    memset(&g, 0, sizeof(CanvasGradient));
+  }
+  t_ok("pixels are valid premultiplied colors", check_pixels(&pm));
+  canvas_path_free(&path);
+  canvas_free(&ctx);
+  canvas_pixmap_free(&pm);
+}
+
+fn main(argc: int32, argv: cstring*) -> int32 {
+  var rounds: int64 = 40;
+  if (argc > 1) {
+    var s: string = cv.str_from_cstr(argv[1]);
+    rounds = (int64)t_num(s);
+  }
+  var src: CanvasPixmap;
+  canvas_pixmap_new(&src, 8, 8);
+  for y in 0..8 { for x in 0..8 { canvas_pixmap_set(&src, x, y, 0x80000000 | (uint32)(x * 16) | ((uint32)(y * 16) << 8)); } }
+  var buf: uint8* = (uint8*)malloc(256);
+  t_seed(12345);
+  g_verbose = argc > 2;
+  for r in 0..rounds {
+    if (g_verbose) { println("round {r}"); }
+    for i in 0..20 { fuzz_svg(buf); }
+    fuzz_draw(&src);
+  }
+  free(buf);
+  canvas_pixmap_free(&src);
+  println("fuzz: {rounds} rounds");
+  return t_done("fuzz");
+}

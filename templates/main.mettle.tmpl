@@ -1,6 +1,21 @@
+// @@project@@: draws a shape with canvas and saves it as out.png.
 import "std/io";
+import "canvas/image";
 
 fn main() -> int32 {
-  print("Hello from @@project@@, built on @@package@@ @@package_version@@!\n");
+  var pm: CanvasPixmap;
+  canvas_pixmap_new(&pm, 256, 256);
+  var ctx: CanvasContext;
+  canvas_init(&ctx, &pm);
+  canvas_clear(&ctx, canvas_hex(0xffffffff));
+  var path: CanvasPath;
+  canvas_circle(&path, 128.0, 128.0, 96.0);
+  var paint: CanvasPaint = canvas_paint_hex(0x3a7bd5ff);
+  canvas_fill_path(&ctx, &path, &paint, CANVAS_NONZERO);
+  var rc: int32 = canvas_pixmap_save(&pm, "out.png");
+  println("out.png: {canvas_error_text(rc)}");
+  canvas_path_free(&path);
+  canvas_free(&ctx);
+  canvas_pixmap_free(&pm);
   return 0;
 }
