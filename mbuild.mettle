@@ -15,6 +15,7 @@ fn project() {
   mb_bin("chart", "examples/chart/main.mettle");
   mb_bin("svg", "examples/svg/main.mettle");
   mb_bin("text", "examples/text/main.mettle");
+  mb_bin("showcase", "examples/showcase/main.mettle");
   mb_bin("bench", "bench/main.mettle");
   // `mbuild -p safe test`: every memory access is bounds checked.
   mb_profile("safe");

@@ -1,0 +1,126 @@
+// showcase: one picture using most of canvas (gradients, a sweep
+// gradient, clipping, dashes, joins and caps, blend modes, an image
+// pattern, transforms and even-odd fills), saved as showcase.png.
+//
+//   mbuild run showcase
+
+import "std/io";
+import "canvas/image";
+
+fn main() -> int32 {
+  var pm: CanvasPixmap;
+  canvas_pixmap_new(&pm, 600, 400);
+  var ctx: CanvasContext;
+  canvas_init(&ctx, &pm);
+  var path: CanvasPath;
+
+  // background: a soft linear gradient
+  var bg: CanvasGradient;
+  canvas_linear_gradient(&bg, 0.0, 0.0, 600.0, 400.0);
+  canvas_gradient_add_stop(&bg, 0.0, canvas_hex(0x1d2b64ff));
+  canvas_gradient_add_stop(&bg, 1.0, canvas_hex(0xf8cdb3ff));
+  var bgp: CanvasPaint = canvas_paint_gradient(&bg);
+  canvas_fill_rect(&ctx, 0.0, 0.0, 600.0, 400.0, &bgp);
+
+  // a sweep gradient wheel, clipped to a ring (even-odd)
+  canvas_save(&ctx);
+  canvas_path_reset(&path);
+  canvas_circle(&path, 120.0, 120.0, 90.0);
+  canvas_circle(&path, 120.0, 120.0, 45.0);
+  canvas_clip_path(&ctx, &path, CANVAS_EVENODD);
+  var sw: CanvasGradient;
+  canvas_sweep_gradient(&sw, 120.0, 120.0, 0.0);
+  canvas_gradient_add_stop(&sw, 0.0, canvas_hex(0xff0000ff));
+  canvas_gradient_add_stop(&sw, 0.33, canvas_hex(0x00ff00ff));
+  canvas_gradient_add_stop(&sw, 0.66, canvas_hex(0x0000ffff));
+  canvas_gradient_add_stop(&sw, 1.0, canvas_hex(0xff0000ff));
+  var swp: CanvasPaint = canvas_paint_gradient(&sw);
+  canvas_fill_rect(&ctx, 0.0, 0.0, 240.0, 240.0, &swp);
+  canvas_restore(&ctx);
+
+  // overlapping circles with blend modes
+  var modes: int32[3] = [CANVAS_MULTIPLY, CANVAS_SCREEN, CANVAS_DIFFERENCE];
+  var cols: uint32[3] = [0xff4060d0, 0x40ff60d0, 0x4060ffd0];
+  for i in 0..3 {
+    canvas_path_reset(&path);
+    canvas_circle(&path, 330.0 + (float32)(i % 2) * 50.0, 90.0 + (float32)(i / 2) * 50.0, 55.0);
+    var bp: CanvasPaint = canvas_paint_hex(cols[i]);
+    bp.blend = modes[i];
+    canvas_fill_path(&ctx, &path, &bp, CANVAS_NONZERO);
+  }
+
+  // a radial-gradient star, rotated
+  canvas_save(&ctx);
+  canvas_translate(&ctx, 500.0, 110.0);
+  canvas_rotate(&ctx, 0.3);
+  canvas_path_reset(&path);
+  canvas_svg_path("M0 -70 L20 -22 L70 -22 L30 10 L44 60 L0 30 L-44 60 L-30 10 L-70 -22 L-20 -22 Z", &path);
+  var rg: CanvasGradient;
+  canvas_radial_gradient(&rg, -10.0, -15.0, 2.0, 0.0, 0.0, 70.0);
+  canvas_gradient_add_stop(&rg, 0.0, canvas_hex(0xfffbe0ff));
+  canvas_gradient_add_stop(&rg, 1.0, canvas_hex(0xf0a020ff));
+  var rgp: CanvasPaint = canvas_paint_gradient(&rg);
+  canvas_fill_path(&ctx, &path, &rgp, CANVAS_NONZERO);
+  var edge: CanvasStroke = canvas_stroke(3.0);
+  edge.join = CANVAS_JOIN_ROUND;
+  var dark: CanvasPaint = canvas_paint_hex(0x6a3a00ff);
+  canvas_stroke_path(&ctx, &path, &edge, &dark);
+  canvas_restore(&ctx);
+
+  // joins and caps on a zigzag, plus dashes
+  var joins: int32[3] = [CANVAS_JOIN_MITER, CANVAS_JOIN_ROUND, CANVAS_JOIN_BEVEL];
+  var caps: int32[3] = [CANVAS_CAP_BUTT, CANVAS_CAP_ROUND, CANVAS_CAP_SQUARE];
+  var white: CanvasPaint = canvas_paint_hex(0xffffffe0);
+  for i in 0..3 {
+    canvas_path_reset(&path);
+    var x0: float32 = 30.0 + (float32)i * 110.0;
+    canvas_move_to(&path, x0, 330.0);
+    canvas_line_to(&path, x0 + 25.0, 270.0);
+    canvas_line_to(&path, x0 + 50.0, 330.0);
+    canvas_line_to(&path, x0 + 75.0, 270.0);
+    var st: CanvasStroke = canvas_stroke(12.0);
+    st.join = joins[i];
+    st.cap = caps[i];
+    canvas_stroke_path(&ctx, &path, &st, &white);
+  }
+  var dash: float32[4] = [14.0, 6.0, 2.0, 6.0];
+  var ds: CanvasStroke = canvas_stroke(3.0);
+  ds.dashes = &dash[0];
+  ds.ndashes = 4;
+  ds.cap = CANVAS_CAP_ROUND;
+  canvas_path_reset(&path);
+  canvas_move_to(&path, 30.0, 370.0);
+  canvas_cubic_to(&path, 150.0, 340.0, 220.0, 400.0, 340.0, 365.0);
+  var yellow: CanvasPaint = canvas_paint_hex(0xffe066ff);
+  canvas_stroke_path(&ctx, &path, &ds, &yellow);
+
+  // a checker image used as a pattern, scaled and rotated, in a rounded box
+  var chk: CanvasPixmap;
+  canvas_pixmap_new(&chk, 2, 2);
+  canvas_pixmap_set(&chk, 0, 0, 0xffffffff);
+  canvas_pixmap_set(&chk, 1, 1, 0xffffffff);
+  canvas_pixmap_set(&chk, 1, 0, 0xff303030);
+  canvas_pixmap_set(&chk, 0, 1, 0xff303030);
+  var pt: CanvasPattern;
+  canvas_pattern(&pt, &chk);
+  pt.filter = CANVAS_NEAREST;
+  pt.m = canvas_t_mul(canvas_rotation(0.5), canvas_scaling(12.0, 12.0));
+  var pp: CanvasPaint = canvas_paint_pattern(&pt);
+  pp.opacity = 0.85;
+  canvas_path_reset(&path);
+  canvas_round_rect(&path, 400.0, 230.0, 170.0, 140.0, 24.0, 24.0);
+  canvas_fill_path(&ctx, &path, &pp, CANVAS_NONZERO);
+  var frame: CanvasStroke = canvas_stroke(4.0);
+  canvas_stroke_path(&ctx, &path, &frame, &white);
+
+  var rc: int32 = canvas_pixmap_save(&pm, "showcase.png");
+  println("showcase.png: {canvas_error_text(rc)}");
+  canvas_pixmap_free(&chk);
+  canvas_gradient_free(&rg);
+  canvas_gradient_free(&sw);
+  canvas_gradient_free(&bg);
+  canvas_path_free(&path);
+  canvas_free(&ctx);
+  canvas_pixmap_free(&pm);
+  return 0;
+}
