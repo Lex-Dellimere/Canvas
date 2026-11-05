@@ -1,0 +1,112 @@
+// Shared helpers for the test programs.
+
+import "std/io";
+import "std/mem";
+import "std/conv" as cv;
+
+var g_checks: int32 = 0;
+var g_fails: int32 = 0;
+
+export fn t_ok(name: string, cond: bool) {
+  g_checks = g_checks + 1;
+  if (!cond) {
+    g_fails = g_fails + 1;
+    println("FAIL {name}");
+  }
+}
+
+export fn t_eq(name: string, got: int64, want: int64) {
+  g_checks = g_checks + 1;
+  if (got != want) {
+    g_fails = g_fails + 1;
+    println("FAIL {name}: got {got}, want {want}");
+  }
+}
+
+export fn t_near(name: string, got: float32, want: float32, tol: float32) {
+  g_checks = g_checks + 1;
+  var d: float32 = got - want;
+  if (d < 0.0) { d = -d; }
+  if (!(d <= tol)) {
+    g_fails = g_fails + 1;
+    println("FAIL {name}: got {got}, want {want}");
+  }
+}
+
+// xorshift64* so tests repeat.
+var g_rng: uint64 = 88172645463325252;
+export fn t_seed(s: uint64) { g_rng = s; if (g_rng == 0) { g_rng = 1; } }
+export fn t_rand() -> uint64 {
+  g_rng = g_rng ^ (g_rng >> 12);
+  g_rng = g_rng ^ (g_rng << 25);
+  g_rng = g_rng ^ (g_rng >> 27);
+  return g_rng * 2685821657736338717;
+}
+
+/// A random float in [lo, hi).
+export fn t_randf(lo: float32, hi: float32) -> float32 {
+  var u: float32 = (float32)(t_rand() >> 40) / 16777216.0;
+  return lo + (hi - lo) * u;
+}
+
+export fn t_done(what: string) -> int32 {
+  if (g_fails > 0) {
+    println("{what}: {g_fails} of {g_checks} checks failed");
+    return 1;
+  }
+  println("{what}: {g_checks} checks passed");
+  return 0;
+}
+
+// ---- a tiny line tokenizer ----
+
+export struct TLine { p: uint8*; n: int64; i: int64; }
+
+@inline fn ws(c: uint8) -> bool { return c == 32 || c == 9 || c == 13; }
+
+/// The next space-separated word, or "" at the end.
+export fn t_word(l: TLine*) -> string {
+  while (l->i < l->n && ws(l->p[l->i])) { l->i = l->i + 1; }
+  var s: int64 = l->i;
+  while (l->i < l->n && !ws(l->p[l->i])) { l->i = l->i + 1; }
+  return cv.str_from_bytes((cstring)(l->p + s), l->i - s);
+}
+
+/// Everything left on the line.
+export fn t_rest(l: TLine*) -> string {
+  while (l->i < l->n && ws(l->p[l->i])) { l->i = l->i + 1; }
+  var s: int64 = l->i;
+  l->i = l->n;
+  return cv.str_from_bytes((cstring)(l->p + s), l->n - s);
+}
+
+/// A decimal number like -12.5 or 3e2.
+export fn t_num(s: string) -> float32 {
+  var i: int64 = 0;
+  var n: int64 = (int64)s.length;
+  var neg: bool = false;
+  if (i < n && (s[i] == '-' || s[i] == '+')) { neg = s[i] == '-'; i = i + 1; }
+  var v: float64 = 0.0;
+  while (i < n && s[i] >= '0' && s[i] <= '9') { v = v * 10.0 + (float64)((int32)s[i] - 48); i = i + 1; }
+  if (i < n && s[i] == '.') {
+    i = i + 1;
+    var k: float64 = 0.1;
+    while (i < n && s[i] >= '0' && s[i] <= '9') { v = v + k * (float64)((int32)s[i] - 48); k = k * 0.1; i = i + 1; }
+  }
+  if (neg) { v = -v; }
+  return (float32)v;
+}
+
+/// A hex number like ff8000ff.
+export fn t_hex(s: string) -> uint32 {
+  var v: uint32 = 0;
+  for i in 0..(int64)s.length {
+    var c: int32 = (int32)s[i];
+    var d: int32 = 0;
+    if (c >= 48 && c <= 57) { d = c - 48; }
+    else if (c >= 97 && c <= 102) { d = c - 87; }
+    else if (c >= 65 && c <= 70) { d = c - 55; }
+    v = (v << 4) | (uint32)d;
+  }
+  return v;
+}

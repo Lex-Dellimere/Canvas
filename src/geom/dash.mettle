@@ -1,0 +1,111 @@
+// Dashing: cuts polylines into dashes by length, as SVG's
+// stroke-dasharray and stroke-dashoffset say. An odd list is repeated to
+// make it even; a list with a negative value or a zero total is ignored.
+// The pattern starts over on each contour. On a closed contour, a dash
+// running over the start joins the first dash (as Skia does).
+
+import "../core/base";
+import "flatten";
+
+fn piece_begin(out: CanvasPoly*, x: float32, y: float32) {
+  canvas_poly_begin(out);
+  canvas_poly_add(out, x, y, 0);
+}
+
+/// True when the dash list should be used.
+export fn canvas_dash_ok(d: float32*, n: int32) -> bool {
+  if (d == 0 || n <= 0) { return false; }
+  var total: float32 = 0.0;
+  for i in 0..n {
+    if (!(d[i] >= 0.0) || !canvas_finite(d[i])) { return false; }
+    total = total + d[i];
+  }
+  return total > 0.0 && canvas_finite(total);
+}
+
+/// Dashes every contour of q into out (cleared first), with lengths scaled
+/// by k (to dash in a space other than the one the lengths are in).
+export fn canvas_dash_poly(q: CanvasPoly*, d: float32*, nd: int32, offset: float32, k: float32, out: CanvasPoly*) -> bool {
+  canvas_poly_reset(out);
+  var n: int32 = nd;
+  if (n % 2 == 1) { n = n * 2; }
+  var total: float32 = 0.0;
+  for i in 0..n { total = total + d[i % nd] * k; }
+  if (!(total > 0.0)) { return false; }
+  // a pattern with tiny dashes on a long path could make millions of
+  // pieces; refuse more than this many per contour
+  var max_pieces: int64 = 1000000;
+  // starting place in the pattern
+  var off: float32 = offset * k;
+  off = off - total * canvas_floorf(off / total);
+  var start_i: int32 = 0;
+  while (off >= d[start_i % nd] * k && off > 0.0) {
+    off = off - d[start_i % nd] * k;
+    start_i = (start_i + 1) % n;
+  }
+  for c in 0..q->nconts {
+    var ct: CanvasContour* = q->conts + c;
+    if (ct->count < 1) { continue; }
+    var p: float32* = q->xy + ct->start * 2;
+    var fl: uint8* = q->flags + ct->start;
+    var di: int32 = start_i;
+    var left: float32 = d[di % nd] * k - off;   // length left in this dash or gap
+    var on: bool = di % 2 == 0;
+    var first_piece: int64 = out->nconts;
+    var started_on: bool = on;
+    var pieces: int64 = 0;
+    if (on) { piece_begin(out, p[0], p[1]); pieces = 1; }
+    var segs: int64 = ct->count - 1;
+    if (ct->closed) { segs = ct->count; }
+    var ended_on: bool = on;
+    for s in 0..segs {
+      var j: int64 = s + 1;
+      if (j == ct->count) { j = 0; }
+      var ax: float32 = p[s * 2]; var ay: float32 = p[s * 2 + 1];
+      var bx: float32 = p[j * 2]; var by: float32 = p[j * 2 + 1];
+      var dx: float32 = bx - ax; var dy: float32 = by - ay;
+      var len: float32 = canvas_sqrt(dx * dx + dy * dy);
+      var pos: float32 = 0.0;
+      while (len - pos >= left) {
+        pos = pos + left;
+        var t: float32 = pos / len;
+        var x: float32 = ax + dx * t;
+        var y: float32 = ay + dy * t;
+        if (on) { canvas_poly_add(out, x, y, 0); }
+        di = (di + 1) % n;
+        on = !on;
+        left = d[di % nd] * k;
+        if (on) {
+          piece_begin(out, x, y);
+          pieces = pieces + 1;
+          if (pieces > max_pieces) { return false; }
+        }
+        if (out->failed) { return false; }
+      }
+      left = left - (len - pos);
+      if (on) {
+        var f: uint8 = 0;
+        if (j != 0) { f = fl[j]; }
+        canvas_poly_add(out, bx, by, f);
+      }
+    }
+    ended_on = on;
+    // join the last dash of a closed contour onto the first
+    if (ct->closed && started_on && ended_on && out->nconts - first_piece >= 2) {
+      var last: CanvasContour = out->conts[out->nconts - 1];
+      var firstc: CanvasContour = out->conts[first_piece];
+      // append the first piece's points (skipping its first) to the last piece
+      for i in 1..firstc.count {
+        var xi: float32 = out->xy[(firstc.start + i) * 2];
+        var yi: float32 = out->xy[(firstc.start + i) * 2 + 1];
+        canvas_poly_add(out, xi, yi, out->flags[firstc.start + i]);
+      }
+      out->conts[first_piece].count = 0;
+      if (last.count == 0) { }
+    } else if (ct->closed && started_on && ended_on && out->nconts - first_piece == 1 && pieces == 1) {
+      // the whole contour is one dash: keep it closed
+      canvas_poly_close(out);
+    }
+  }
+  return !out->failed;
+}

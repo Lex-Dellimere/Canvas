@@ -7,3 +7,8 @@
 ## Conventions
 
 ## Traps
+
+# >>> mbuild: AGENT.rules of this project's dependencies (generated)
+# read a dependency's file before using it
+# etch (path): ../etch/AGENT.rules
+# <<< mbuild

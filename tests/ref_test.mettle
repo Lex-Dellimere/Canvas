@@ -1,0 +1,239 @@
+// Draws every scene in tests/data/scenes.txt and compares it with cairo's
+// rendering (tests/data/ref, made by tools/refs.py). Anti-aliasing methods
+// differ slightly (cairo samples 15 rows a pixel, canvas computes exact
+// areas), so a small per-pixel difference is allowed.
+
+import "std/io";
+import "std/mem";
+import "etch/etch";
+import "canvas/image";
+import "tutil";
+import "std/conv" as cv;
+
+struct Scene {
+  name: string;
+  pm: CanvasPixmap;
+  ctx: CanvasContext;
+  grad: CanvasGradient;
+  use_grad: bool;
+  blend: int32;
+  alpha: float32;
+}
+
+fn spread_of(s: string) -> int32 {
+  if (s == "repeat") { return CANVAS_REPEAT; }
+  if (s == "reflect") { return CANVAS_REFLECT; }
+  return CANVAS_PAD;
+}
+
+fn add_stops(g: CanvasGradient*, spec: string) {
+  var i: int64 = 0;
+  var n: int64 = (int64)spec.length;
+  while (i < n) {
+    var s: int64 = i;
+    while (i < n && spec[i] != ':') { i = i + 1; }
+    var o: float32 = t_num(cv.str_slice(spec, s, i - s));
+    i = i + 1;
+    var s2: int64 = i;
+    while (i < n && spec[i] != ',') { i = i + 1; }
+    var c: uint32 = t_hex(cv.str_slice(spec, s2, i - s2));
+    i = i + 1;
+    canvas_gradient_add_stop(g, o, canvas_hex(c));
+  }
+}
+
+fn rule_of(s: string) -> int32 {
+  if (s == "eo") { return CANVAS_EVENODD; }
+  return CANVAS_NONZERO;
+}
+
+fn join_of(s: string) -> int32 {
+  if (s == "round") { return CANVAS_JOIN_ROUND; }
+  if (s == "bevel") { return CANVAS_JOIN_BEVEL; }
+  return CANVAS_JOIN_MITER;
+}
+
+fn cap_of(s: string) -> int32 {
+  if (s == "round") { return CANVAS_CAP_ROUND; }
+  if (s == "square") { return CANVAS_CAP_SQUARE; }
+  return CANVAS_CAP_BUTT;
+}
+
+fn paint_of(sc: Scene*, col: uint32) -> CanvasPaint {
+  var p: CanvasPaint = canvas_paint_hex(col);
+  if (sc->use_grad) { p.gradient = &sc->grad; }
+  p.blend = sc->blend;
+  p.opacity = sc->alpha;
+  return p;
+}
+
+fn command(sc: Scene*, l: TLine*) {
+  var k: string = t_word(l);
+  var ctx: CanvasContext* = &sc->ctx;
+  if (k == "bg") {
+    canvas_clear(ctx, canvas_hex(t_hex(t_word(l))));
+  } else if (k == "tf") {
+    var v: float32[6];
+    for i in 0..6 { v[i] = t_num(t_word(l)); }
+    canvas_set_transform(ctx, canvas_matrix(v[0], v[1], v[2], v[3], v[4], v[5]));
+  } else if (k == "alpha") {
+    sc->alpha = t_num(t_word(l));
+  } else if (k == "blend") {
+    sc->blend = canvas_blend_by_name(t_word(l));
+    t_ok("{sc->name} blend name", sc->blend >= 0);
+  } else if (k == "solid") {
+    sc->use_grad = false;
+  } else if (k == "lin" || k == "rad") {
+    canvas_gradient_free(&sc->grad);
+    var v2: float32[6];
+    if (k == "lin") {
+      for i in 0..4 { v2[i] = t_num(t_word(l)); }
+      canvas_linear_gradient(&sc->grad, v2[0], v2[1], v2[2], v2[3]);
+    } else {
+      for i in 0..6 { v2[i] = t_num(t_word(l)); }
+      canvas_radial_gradient(&sc->grad, v2[0], v2[1], v2[2], v2[3], v2[4], v2[5]);
+    }
+    canvas_gradient_spread(&sc->grad, spread_of(t_word(l)));
+    add_stops(&sc->grad, t_word(l));
+    sc->use_grad = true;
+  } else if (k == "save") {
+    canvas_save(ctx);
+  } else if (k == "restore") {
+    canvas_restore(ctx);
+  } else if (k == "fill" || k == "clip" || k == "stroke") {
+    var path: CanvasPath;
+    memset(&path, 0, sizeof(CanvasPath));
+    var rc: int32 = 0;
+    if (k == "fill") {
+      var rule: int32 = rule_of(t_word(l));
+      var p: CanvasPaint = paint_of(sc, t_hex(t_word(l)));
+      t_eq("{sc->name} path", (int64)canvas_svg_path(t_rest(l), &path), 0);
+      rc = canvas_fill_path(ctx, &path, &p, rule);
+    } else if (k == "clip") {
+      var rule2: int32 = rule_of(t_word(l));
+      t_eq("{sc->name} path", (int64)canvas_svg_path(t_rest(l), &path), 0);
+      rc = canvas_clip_path(ctx, &path, rule2);
+    } else {
+      var st: CanvasStroke = canvas_stroke(t_num(t_word(l)));
+      st.join = join_of(t_word(l));
+      st.cap = cap_of(t_word(l));
+      st.miter_limit = t_num(t_word(l));
+      var p2: CanvasPaint = paint_of(sc, t_hex(t_word(l)));
+      var dash: string = t_word(l);
+      var d: float32[8];
+      var nd: int32 = 0;
+      if (dash != "-") {
+        var i: int64 = 0;
+        var n: int64 = (int64)dash.length;
+        while (i < n && nd < 8) {
+          var s: int64 = i;
+          while (i < n && dash[i] != ',') { i = i + 1; }
+          d[nd] = t_num(cv.str_slice(dash, s, i - s));
+          nd = nd + 1;
+          i = i + 1;
+        }
+      }
+      st.dashes = &d[0];
+      st.ndashes = nd;
+      st.dash_offset = t_num(t_word(l));
+      t_eq("{sc->name} path", (int64)canvas_svg_path(t_rest(l), &path), 0);
+      rc = canvas_stroke_path(ctx, &path, &st, &p2);
+    }
+    t_eq("{sc->name} {k} rc", (int64)rc, 0);
+    canvas_path_free(&path);
+  }
+}
+
+var g_worst: int32 = 0;
+
+fn compare(sc: Scene*) {
+  var path: string = "tests/data/ref/" + sc->name + ".png";
+  var ref: EtchImage;
+  var rc: int32 = etch_load(path, &ref, (EtchOpts*)0);
+  free(path.chars);
+  t_eq("{sc->name} reference", (int64)rc, 0);
+  if (rc != 0) { return; }
+  var c: EtchImage;
+  etch_convert(&ref, ETCH_RGBA8, &c);
+  var pm: CanvasPixmap* = &sc->pm;
+  var big: int64 = 0;
+  var maxd: int32 = 0;
+  var sum: int64 = 0;
+  for y in 0..pm->height {
+    var row: uint8* = c.data + (int64)y * c.stride;
+    for x in 0..pm->width {
+      var p: uint32 = canvas_pixmap_get(pm, x, y);
+      var md: int32 = 0;
+      for ch in 0..4 {
+        var a: int32 = (int32)((p >> (uint32)(ch * 8)) & 255);
+        var b: int32 = (int32)row[(int64)x * 4 + (int64)ch];
+        var dd: int32 = a - b;
+        if (dd < 0) { dd = -dd; }
+        if (dd > md) { md = dd; }
+        sum = sum + (int64)dd;
+      }
+      if (md > maxd) { maxd = md; }
+      if (md > 24) { big = big + 1; }
+    }
+  }
+  var npx: int64 = (int64)pm->width * (int64)pm->height;
+  var mean100: int64 = sum * 100 / (npx * 4);
+  println("  {sc->name}: max {maxd}, mean {mean100}/100, {big} pixels off by > 24");
+  var ok: bool = big * 500 <= npx && mean100 <= 60;
+  t_ok("{sc->name} matches cairo", ok);
+  if (big > 0) {
+    var out: string = ".mbuild/ref_" + sc->name + ".png";
+    canvas_pixmap_save(pm, out);
+    free(out.chars);
+  }
+  if (maxd > g_worst) { g_worst = maxd; }
+  etch_image_free(&c);
+  etch_image_free(&ref);
+}
+
+fn main() -> int32 {
+  var file: EtchBuf;
+  memset(&file, 0, sizeof(EtchBuf));
+  var rc: int32 = etch_file_read("tests/data/scenes.txt", &file);
+  t_eq("read scenes.txt", (int64)rc, 0);
+  if (rc != 0) { return t_done("ref"); }
+  var sc: Scene*  = (Scene*)calloc(1, sizeof(Scene));
+  var in_scene: bool = false;
+  var count: int32 = 0;
+  var i: int64 = 0;
+  while (i < file.len) {
+    var s: int64 = i;
+    while (i < file.len && file.data[i] != 10) { i = i + 1; }
+    var l: TLine;
+    l.p = file.data + s; l.n = i - s; l.i = 0;
+    i = i + 1;
+    if (l.n == 0 || l.p[0] == 35) { continue; }
+    var save: int64 = l.i;
+    var w: string = t_word(&l);
+    if (w == "scene") {
+      memset(sc, 0, sizeof(Scene));
+      sc->name = t_word(&l);
+      var wd: int32 = (int32)t_num(t_word(&l));
+      var ht: int32 = (int32)t_num(t_word(&l));
+      canvas_pixmap_new(&sc->pm, wd, ht);
+      canvas_init(&sc->ctx, &sc->pm);
+      sc->alpha = 1.0;
+      in_scene = true;
+    } else if (w == "end") {
+      compare(sc);
+      canvas_free(&sc->ctx);
+      canvas_pixmap_free(&sc->pm);
+      canvas_gradient_free(&sc->grad);
+      in_scene = false;
+      count = count + 1;
+    } else if (in_scene) {
+      l.i = save;
+      command(sc, &l);
+    }
+  }
+  t_ok("scenes found", count > 50);
+  println("worst pixel difference {g_worst}");
+  free(sc);
+  etch_buf_free(&file);
+  return t_done("ref");
+}

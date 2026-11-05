@@ -1,0 +1,389 @@
+# Test scenes, drawn by canvas (tests/ref_test.mettle) and by cairo
+# (tools/refs.py, which writes the reference images in tests/data/ref).
+# Colors are RRGGBBAA. Path data is SVG path syntax and ends the line.
+
+scene poly_aa 96 96
+fill nz ff0000ff M10.3 10.7 L80.2 12.1 L70.5 85.9 L15 70 Z
+end
+
+scene circle_arcs 96 96
+bg ffffffff
+fill nz 2060c0ff M18 48 A30 30 0 1 0 78 48 A30 30 0 1 0 18 48 Z
+end
+
+scene star_nonzero 96 96
+fill nz 008000ff M48 4 L76 88 L4 34 L92 34 L20 88 Z
+end
+
+scene star_evenodd 96 96
+fill eo 008000ff M48 4 L76 88 L4 34 L92 34 L20 88 Z
+end
+
+scene cubics 96 96
+fill nz 8020a0ff M8 80 C 30 0, 60 0, 88 80 C 60 60, 30 96, 8 80 Z
+end
+
+scene quads 96 96
+fill eo c06000ff M8 48 Q 48 -10 88 48 T 88 90 Q 48 70 8 90 Z M30 60 Q 48 30 66 60 Z
+end
+
+scene rings 96 96
+fill nz 000000ff M48 8 A40 40 0 1 1 47.99 8 Z M48 24 A24 24 0 1 0 48.01 24 Z
+fill eo ff8000c0 M48 20 A28 28 0 1 1 47.99 20 Z M48 30 A18 18 0 1 1 47.99 30 Z
+end
+
+scene fan 96 96
+bg ffffffff
+fill nz 000000ff M48 48 L95 1 L95 3 Z M48 48 L95 10 L95 11 Z M48 48 L95 30 L95 30.5 Z M48 48 L60 95 L62 95 Z M48 48 L1 60 L1 60.3 Z M48 48 L1 1 L3 1 Z
+end
+
+scene subpixel 64 64
+fill nz 000000ff M10.2 10.2 L10.7 10.2 L10.7 10.7 L10.2 10.7 Z M20 20 L20.1 20 L20.1 40 L20 40 Z M30.5 5 L31 5 L31 60 L30.5 60 Z
+fill nz 0000ffff M5 50 L60 50.4 L60 50.6 L5 50.8 Z
+end
+
+scene offcanvas 96 96
+fill nz ff00ffff M-50 -40 L140 20 L60 200 Z
+fill nz 00ffff80 M-1000 40 L1000 50 L1000 60 L-1000 70 Z
+end
+
+scene alpha_overlap 96 96
+bg ffffffff
+fill nz ff000080 M10 10 h50 v50 h-50 Z
+fill nz 00ff0080 M30 30 h50 v50 h-50 Z
+fill nz 0000ff60 M20 50 h40 v40 h-40 Z
+end
+
+scene join_miter 96 96
+stroke 9 miter butt 4 000000ff - 0 M10 80 L30 20 L50 80 L70 20 L86 70
+end
+
+scene join_round 96 96
+stroke 9 round butt 4 000000ff - 0 M10 80 L30 20 L50 80 L70 20 L86 70
+end
+
+scene join_bevel 96 96
+stroke 9 bevel butt 4 000000ff - 0 M10 80 L30 20 L50 80 L70 20 L86 70
+end
+
+scene miter_limit 96 96
+stroke 6 miter butt 10 000000ff - 0 M8 20 L88 30 L8 40
+stroke 6 miter butt 4 000000ff - 0 M8 60 L88 70 L8 80
+end
+
+scene caps 96 96
+stroke 12 miter butt 4 000000ff - 0 M20 15 L76 15
+stroke 12 miter round 4 000000ff - 0 M20 45 L76 45
+stroke 12 miter square 4 000000ff - 0 M20 75 L76 75
+stroke 1 miter butt 4 ff0000ff - 0 M20 0 V96 M76 0 V96
+end
+
+scene stroke_curves 96 96
+stroke 7 round round 4 1040a0ff - 0 M8 80 C 30 0, 60 0, 88 80 M8 48 Q 48 100 88 48
+end
+
+scene stroke_thin 96 96
+bg ffffffff
+stroke 1 miter butt 4 000000ff - 0 M8 8.5 L88 8.5 M8 20 L88 21 M8 30 L88 40 M10.5 50 V90 M20 50 L40 90
+stroke 0.4 round butt 4 000000ff - 0 M50 50 L90 90 M50 90 L90 50
+end
+
+scene stroke_closed 96 96
+stroke 8 miter butt 4 c00000ff - 0 M20 20 H76 V76 H20 Z
+stroke 6 round butt 4 0000c0ff - 0 M48 30 L66 66 L30 66 Z
+end
+
+scene dash_simple 96 96
+stroke 4 miter butt 4 000000ff 8,4 0 M8 20 H88
+stroke 4 miter butt 4 000000ff 8,4 5 M8 40 H88
+stroke 4 round round 4 000000ff 0,8 0 M8 60 H88
+stroke 4 miter square 4 000000ff 10,5,2,5 0 M8 80 L50 70 L88 85
+end
+
+scene dash_closed 96 96
+stroke 5 miter butt 4 008040ff 12,6 3 M48 10 A38 38 0 1 1 47.99 10 Z
+stroke 3 miter butt 4 804000ff 7,3 1 M28 28 H68 V68 H28 Z
+end
+
+scene transform_fill 96 96
+tf 0.8 0.4 -0.4 0.8 40 4
+fill nz 2080ffff M10 10 h50 v40 h-50 Z
+tf 1 0 0.5 1 0 0
+fill nz ff8020a0 M10 60 h40 v30 h-40 Z
+end
+
+scene transform_stroke 96 96
+tf 3 0 0 1 0 0
+stroke 4 round round 4 000000ff - 0 M5 20 L25 20 L15 70
+tf 1 0 0 3 0 0
+stroke 2 miter butt 4 ff0000ff - 0 M50 5 L80 25
+end
+
+scene lin_pad 96 96
+lin 20 20 76 76 pad 0:ff0000ff,0.5:00ff00ff,1:0000ffff
+fill nz 000000ff M4 4 H92 V92 H4 Z
+end
+
+scene lin_repeat 96 96
+lin 30 0 50 10 repeat 0:000000ff,1:ffffffff
+fill nz 000000ff M4 4 H92 V92 H4 Z
+end
+
+scene lin_reflect 96 96
+lin 30 0 50 10 reflect 0:ffff00ff,1:0040ffff
+fill nz 000000ff M4 4 H92 V92 H4 Z
+end
+
+scene rad_simple 96 96
+rad 48 48 0 48 48 44 pad 0:ffffffff,0.7:ff8000ff,1:400000ff
+fill nz 000000ff M0 0 H96 V96 H0 Z
+end
+
+scene rad_focal 96 96
+rad 30 30 4 50 50 40 pad 0:ffff00ff,1:0000a0ff
+fill nz 000000ff M0 0 H96 V96 H0 Z
+end
+
+scene rad_repeat 96 96
+rad 48 48 5 48 48 20 repeat 0:ff0000ff,1:0000ffff
+fill nz 000000ff M0 0 H96 V96 H0 Z
+end
+
+scene rad_cone 96 96
+rad 20 48 10 70 48 30 reflect 0:00ff00ff,1:ff00ffff
+fill nz 000000ff M0 0 H96 V96 H0 Z
+end
+
+scene grad_stroke 96 96
+lin 0 0 96 0 pad 0:ff0000ff,1:0000ffff
+stroke 10 round round 4 000000ff - 0 M10 48 C 30 0, 60 96, 86 48
+end
+
+scene clip_circle 96 96
+clip nz M48 8 A40 40 0 1 1 47.99 8 Z
+fill nz ff0000ff M0 0 H60 V60 H0 Z
+fill nz 0000ffff M40 40 H96 V96 H40 Z
+end
+
+scene clip_nested 96 96
+save
+clip eo M10 10 H86 V86 H10 Z M30 30 H66 V66 H30 Z
+save
+clip nz M0 0 L96 96 L0 96 Z
+fill nz 008000ff M0 0 H96 V96 H0 Z
+restore
+fill nz 0000ff60 M0 0 H96 V96 H0 Z
+restore
+fill nz ff000040 M40 0 H56 V96 H40 Z
+end
+
+scene clip_rect 96 96
+clip nz M20.5 20.5 H75.5 V75.5 H20.5 Z
+stroke 12 round round 4 000000ff - 0 M0 0 L96 96 M96 0 L0 96
+end
+
+scene opacity 96 96
+bg ffffffff
+alpha 0.5
+fill nz ff0000ff M10 10 h60 v60 h-60 Z
+lin 0 0 96 96 pad 0:0000ffff,1:00ff00ff
+fill nz 000000ff M30 30 h60 v60 h-60 Z
+end
+
+scene blend_multiply 64 64
+lin 0 0 64 0 pad 0:ff2000ff,0.5:20c040ff,1:3040ffff
+fill nz 000000ff M0 0 H64 V44 H0 Z
+solid
+blend multiply
+fill nz 30a0f0d0 M32 6 A26 26 0 1 1 31.99 6 Z
+fill nz f0f02080 M4 36 H60 V60 H4 Z
+end
+
+scene blend_screen 64 64
+lin 0 0 64 0 pad 0:ff2000ff,0.5:20c040ff,1:3040ffff
+fill nz 000000ff M0 0 H64 V44 H0 Z
+solid
+blend screen
+fill nz 30a0f0d0 M32 6 A26 26 0 1 1 31.99 6 Z
+fill nz f0f02080 M4 36 H60 V60 H4 Z
+end
+
+scene blend_overlay 64 64
+lin 0 0 64 0 pad 0:ff2000ff,0.5:20c040ff,1:3040ffff
+fill nz 000000ff M0 0 H64 V44 H0 Z
+solid
+blend overlay
+fill nz 30a0f0d0 M32 6 A26 26 0 1 1 31.99 6 Z
+fill nz f0f02080 M4 36 H60 V60 H4 Z
+end
+
+scene blend_darken 64 64
+lin 0 0 64 0 pad 0:ff2000ff,0.5:20c040ff,1:3040ffff
+fill nz 000000ff M0 0 H64 V44 H0 Z
+solid
+blend darken
+fill nz 30a0f0d0 M32 6 A26 26 0 1 1 31.99 6 Z
+fill nz f0f02080 M4 36 H60 V60 H4 Z
+end
+
+scene blend_lighten 64 64
+lin 0 0 64 0 pad 0:ff2000ff,0.5:20c040ff,1:3040ffff
+fill nz 000000ff M0 0 H64 V44 H0 Z
+solid
+blend lighten
+fill nz 30a0f0d0 M32 6 A26 26 0 1 1 31.99 6 Z
+fill nz f0f02080 M4 36 H60 V60 H4 Z
+end
+
+scene blend_color-dodge 64 64
+lin 0 0 64 0 pad 0:ff2000ff,0.5:20c040ff,1:3040ffff
+fill nz 000000ff M0 0 H64 V44 H0 Z
+solid
+blend color-dodge
+fill nz 30a0f0d0 M32 6 A26 26 0 1 1 31.99 6 Z
+fill nz f0f02080 M4 36 H60 V60 H4 Z
+end
+
+scene blend_color-burn 64 64
+lin 0 0 64 0 pad 0:ff2000ff,0.5:20c040ff,1:3040ffff
+fill nz 000000ff M0 0 H64 V44 H0 Z
+solid
+blend color-burn
+fill nz 30a0f0d0 M32 6 A26 26 0 1 1 31.99 6 Z
+fill nz f0f02080 M4 36 H60 V60 H4 Z
+end
+
+scene blend_hard-light 64 64
+lin 0 0 64 0 pad 0:ff2000ff,0.5:20c040ff,1:3040ffff
+fill nz 000000ff M0 0 H64 V44 H0 Z
+solid
+blend hard-light
+fill nz 30a0f0d0 M32 6 A26 26 0 1 1 31.99 6 Z
+fill nz f0f02080 M4 36 H60 V60 H4 Z
+end
+
+scene blend_soft-light 64 64
+lin 0 0 64 0 pad 0:ff2000ff,0.5:20c040ff,1:3040ffff
+fill nz 000000ff M0 0 H64 V44 H0 Z
+solid
+blend soft-light
+fill nz 30a0f0d0 M32 6 A26 26 0 1 1 31.99 6 Z
+fill nz f0f02080 M4 36 H60 V60 H4 Z
+end
+
+scene blend_difference 64 64
+lin 0 0 64 0 pad 0:ff2000ff,0.5:20c040ff,1:3040ffff
+fill nz 000000ff M0 0 H64 V44 H0 Z
+solid
+blend difference
+fill nz 30a0f0d0 M32 6 A26 26 0 1 1 31.99 6 Z
+fill nz f0f02080 M4 36 H60 V60 H4 Z
+end
+
+scene blend_exclusion 64 64
+lin 0 0 64 0 pad 0:ff2000ff,0.5:20c040ff,1:3040ffff
+fill nz 000000ff M0 0 H64 V44 H0 Z
+solid
+blend exclusion
+fill nz 30a0f0d0 M32 6 A26 26 0 1 1 31.99 6 Z
+fill nz f0f02080 M4 36 H60 V60 H4 Z
+end
+
+scene blend_hue 64 64
+lin 0 0 64 0 pad 0:ff2000ff,0.5:20c040ff,1:3040ffff
+fill nz 000000ff M0 0 H64 V44 H0 Z
+solid
+blend hue
+fill nz 30a0f0d0 M32 6 A26 26 0 1 1 31.99 6 Z
+fill nz f0f02080 M4 36 H60 V60 H4 Z
+end
+
+scene blend_saturation 64 64
+lin 0 0 64 0 pad 0:ff2000ff,0.5:20c040ff,1:3040ffff
+fill nz 000000ff M0 0 H64 V44 H0 Z
+solid
+blend saturation
+fill nz 30a0f0d0 M32 6 A26 26 0 1 1 31.99 6 Z
+fill nz f0f02080 M4 36 H60 V60 H4 Z
+end
+
+scene blend_color 64 64
+lin 0 0 64 0 pad 0:ff2000ff,0.5:20c040ff,1:3040ffff
+fill nz 000000ff M0 0 H64 V44 H0 Z
+solid
+blend color
+fill nz 30a0f0d0 M32 6 A26 26 0 1 1 31.99 6 Z
+fill nz f0f02080 M4 36 H60 V60 H4 Z
+end
+
+scene blend_luminosity 64 64
+lin 0 0 64 0 pad 0:ff2000ff,0.5:20c040ff,1:3040ffff
+fill nz 000000ff M0 0 H64 V44 H0 Z
+solid
+blend luminosity
+fill nz 30a0f0d0 M32 6 A26 26 0 1 1 31.99 6 Z
+fill nz f0f02080 M4 36 H60 V60 H4 Z
+end
+
+scene blend_xor 64 64
+lin 0 0 64 0 pad 0:ff2000ff,0.5:20c040ff,1:3040ffff
+fill nz 000000ff M0 0 H64 V44 H0 Z
+solid
+blend xor
+fill nz 30a0f0d0 M32 6 A26 26 0 1 1 31.99 6 Z
+fill nz f0f02080 M4 36 H60 V60 H4 Z
+end
+
+scene blend_lighter 64 64
+lin 0 0 64 0 pad 0:ff2000ff,0.5:20c040ff,1:3040ffff
+fill nz 000000ff M0 0 H64 V44 H0 Z
+solid
+blend lighter
+fill nz 30a0f0d0 M32 6 A26 26 0 1 1 31.99 6 Z
+fill nz f0f02080 M4 36 H60 V60 H4 Z
+end
+
+scene blend_source-atop 64 64
+lin 0 0 64 0 pad 0:ff2000ff,0.5:20c040ff,1:3040ffff
+fill nz 000000ff M0 0 H64 V44 H0 Z
+solid
+blend source-atop
+fill nz 30a0f0d0 M32 6 A26 26 0 1 1 31.99 6 Z
+fill nz f0f02080 M4 36 H60 V60 H4 Z
+end
+
+scene blend_destination-over 64 64
+lin 0 0 64 0 pad 0:ff2000ff,0.5:20c040ff,1:3040ffff
+fill nz 000000ff M0 0 H64 V44 H0 Z
+solid
+blend destination-over
+fill nz 30a0f0d0 M32 6 A26 26 0 1 1 31.99 6 Z
+fill nz f0f02080 M4 36 H60 V60 H4 Z
+end
+
+scene blend_destination-out 64 64
+lin 0 0 64 0 pad 0:ff2000ff,0.5:20c040ff,1:3040ffff
+fill nz 000000ff M0 0 H64 V44 H0 Z
+solid
+blend destination-out
+fill nz 30a0f0d0 M32 6 A26 26 0 1 1 31.99 6 Z
+fill nz f0f02080 M4 36 H60 V60 H4 Z
+end
+
+scene blend_copy 64 64
+lin 0 0 64 0 pad 0:ff2000ff,0.5:20c040ff,1:3040ffff
+fill nz 000000ff M0 0 H64 V44 H0 Z
+solid
+blend copy
+fill nz 30a0f0d0 M32 6 A26 26 0 1 1 31.99 6 Z
+fill nz f0f02080 M4 36 H60 V60 H4 Z
+end
+
+scene blend_clear 64 64
+lin 0 0 64 0 pad 0:ff2000ff,0.5:20c040ff,1:3040ffff
+fill nz 000000ff M0 0 H64 V44 H0 Z
+solid
+blend clear
+fill nz 30a0f0d0 M32 6 A26 26 0 1 1 31.99 6 Z
+fill nz f0f02080 M4 36 H60 V60 H4 Z
+end

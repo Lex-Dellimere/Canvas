@@ -18,4 +18,6 @@ fn project() {
 }
 
 fn deps() {
+  mb_dep_path("etch", "../etch");
+  mb_dep_path("font", "../font");
 }
