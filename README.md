@@ -58,6 +58,7 @@ techniques behind it are in [docs/references.md](docs/references.md).
 mbuild run chart                                   # chart.png: a line chart
 mbuild run svg -- "M10 10 L90 30 Q60 90 10 60Z" out.png 256
 mbuild run text -- /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf "Hello"
+mbuild run showcase                                # showcase.png: most features in one picture
 ```
 
 ## Tests
