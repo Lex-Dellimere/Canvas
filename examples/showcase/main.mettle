@@ -1,8 +1,4 @@
-// showcase: one picture using most of canvas (gradients, a sweep
-// gradient, clipping, dashes, joins and caps, blend modes, an image
-// pattern, transforms and even-odd fills), saved as showcase.png.
-//
-//   mbuild run showcase
+// showcase: most of canvas in one picture, saved as showcase.png.
 
 import "std/io";
 import "canvas/image";
@@ -14,7 +10,6 @@ fn main() -> int32 {
   canvas_init(&ctx, &pm);
   var path: CanvasPath;
 
-  // background: a soft linear gradient
   var bg: CanvasGradient;
   canvas_linear_gradient(&bg, 0.0, 0.0, 600.0, 400.0);
   canvas_gradient_add_stop(&bg, 0.0, canvas_hex(0x1d2b64ff));
@@ -22,7 +17,6 @@ fn main() -> int32 {
   var bgp: CanvasPaint = canvas_paint_gradient(&bg);
   canvas_fill_rect(&ctx, 0.0, 0.0, 600.0, 400.0, &bgp);
 
-  // a sweep gradient wheel, clipped to a ring (even-odd)
   canvas_save(&ctx);
   canvas_path_reset(&path);
   canvas_circle(&path, 120.0, 120.0, 90.0);
@@ -38,7 +32,6 @@ fn main() -> int32 {
   canvas_fill_rect(&ctx, 0.0, 0.0, 240.0, 240.0, &swp);
   canvas_restore(&ctx);
 
-  // overlapping circles with blend modes
   var modes: int32[3] = [CANVAS_MULTIPLY, CANVAS_SCREEN, CANVAS_DIFFERENCE];
   var cols: uint32[3] = [0xff4060d0, 0x40ff60d0, 0x4060ffd0];
   for i in 0..3 {
@@ -49,7 +42,6 @@ fn main() -> int32 {
     canvas_fill_path(&ctx, &path, &bp, CANVAS_NONZERO);
   }
 
-  // a radial-gradient star, rotated
   canvas_save(&ctx);
   canvas_translate(&ctx, 500.0, 110.0);
   canvas_rotate(&ctx, 0.3);
@@ -67,7 +59,6 @@ fn main() -> int32 {
   canvas_stroke_path(&ctx, &path, &edge, &dark);
   canvas_restore(&ctx);
 
-  // joins and caps on a zigzag, plus dashes
   var joins: int32[3] = [CANVAS_JOIN_MITER, CANVAS_JOIN_ROUND, CANVAS_JOIN_BEVEL];
   var caps: int32[3] = [CANVAS_CAP_BUTT, CANVAS_CAP_ROUND, CANVAS_CAP_SQUARE];
   var white: CanvasPaint = canvas_paint_hex(0xffffffe0);
@@ -94,7 +85,6 @@ fn main() -> int32 {
   var yellow: CanvasPaint = canvas_paint_hex(0xffe066ff);
   canvas_stroke_path(&ctx, &path, &ds, &yellow);
 
-  // a checker image used as a pattern, scaled and rotated, in a rounded box
   var chk: CanvasPixmap;
   canvas_pixmap_new(&chk, 2, 2);
   canvas_pixmap_set(&chk, 0, 0, 0xffffffff);

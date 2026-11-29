@@ -1,6 +1,4 @@
-// Blend modes from W3C Compositing and Blending Level 1: the Porter-Duff
-// operators, the separable modes and the non-separable (hue, saturation,
-// color, luminosity). Colors are premultiplied floats 0 to 1.
+// Blend modes from W3C Compositing and Blending Level 1, on premultiplied floats.
 
 import "../core/base";
 
@@ -34,7 +32,6 @@ export const CANVAS_COLOR: int32 = 26;
 export const CANVAS_LUMINOSITY: int32 = 27;
 export const CANVAS_BLEND_COUNT: int32 = 28;
 
-/// The CSS name of a blend mode ("source-over", "multiply", ...).
 export fn canvas_blend_name(mode: int32) -> string {
   if (mode == CANVAS_SRC_OVER) { return "source-over"; }
   if (mode == CANVAS_CLEAR) { return "clear"; }
@@ -75,7 +72,6 @@ export fn canvas_blend_by_name(name: string) -> int32 {
   return -1;
 }
 
-// Separable blend function B(cb, cs) on straight colors.
 fn sep(mode: int32, cb: float32, cs: float32) -> float32 {
   if (mode == CANVAS_MULTIPLY) { return cb * cs; }
   if (mode == CANVAS_SCREEN) { return cb + cs - cb * cs; }
@@ -166,7 +162,6 @@ export fn canvas_blend_px(mode: int32, s: float32*, d: float32*, o: float32*) {
     return;
   }
   var ao: float32 = sa + da - sa * da;
-  // straight colors
   var cs: float32[3];
   var cb: float32[3];
   for i in 0..3 {

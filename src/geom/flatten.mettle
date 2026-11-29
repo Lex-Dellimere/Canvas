@@ -1,8 +1,4 @@
-// Flattening: paths to polylines. Curves are split into lines so the
-// polyline stays within a tolerance of the curve. The number of lines
-// for a curve comes from Wang's formula (as in Skia's GrWangsFormula):
-// n = sqrt(d(d-1)/8 * M / tol), with M the largest second difference of
-// the control points and d the degree.
+// Flattening: curves to polylines within a tolerance, segment count from Wang's formula.
 
 import "std/mem";
 import "../core/base";
@@ -11,8 +7,6 @@ import "path";
 
 export struct CanvasContour { start: int64; count: int64; closed: bool; }
 
-// A set of polylines. flags[i] is 1 when point i lies inside a curve
-// (a smooth point the stroker may join with a round join).
 export struct CanvasPoly {
   xy: float32*;
   flags: uint8*;
@@ -37,7 +31,6 @@ export fn canvas_poly_reset(q: CanvasPoly*) {
   q->failed = false;
 }
 
-/// Starts a new contour.
 export fn canvas_poly_begin(q: CanvasPoly*) {
   if (q->failed) { return; }
   if (q->nconts >= q->cap_conts) {
@@ -55,7 +48,6 @@ export fn canvas_poly_begin(q: CanvasPoly*) {
   q->nconts = q->nconts + 1;
 }
 
-/// Adds a point to the current contour.
 export fn canvas_poly_add(q: CanvasPoly*, x: float32, y: float32, flag: uint8) {
   if (q->failed || q->nconts == 0) { return; }
   if (q->n >= q->cap) {
@@ -76,7 +68,6 @@ export fn canvas_poly_add(q: CanvasPoly*, x: float32, y: float32, flag: uint8) {
   q->conts[q->nconts - 1].count = q->conts[q->nconts - 1].count + 1;
 }
 
-/// Marks the current contour closed.
 export fn canvas_poly_close(q: CanvasPoly*) {
   if (q->failed || q->nconts == 0) { return; }
   q->conts[q->nconts - 1].closed = true;
@@ -92,9 +83,8 @@ fn seg_count(m: float32, deg: float32, tol: float32) -> int32 {
 
 @inline fn len2(x: float32, y: float32) -> float32 { return canvas_sqrt(x * x + y * y); }
 
-/// Flattens path p, mapped by m, into q (cleared first). tol is the most a
-/// line may stray from its curve, in output units. Returns false when a
-/// point is not a finite number or memory ran out.
+/// Flattens p mapped by m into q; tol is the most a line may stray from its curve, in output units.
+/// Returns false when a point is not finite or memory ran out.
 export fn canvas_flatten(p: CanvasPath*, m: CanvasTransform, tol_in: float32, q: CanvasPoly*) -> bool {
   canvas_poly_reset(q);
   var tol: float32 = tol_in;

@@ -1,7 +1,4 @@
-// Gradients: linear, radial (two-point conical, as the HTML canvas
-// createRadialGradient defines) and sweep (conic). Colors between stops
-// are mixed in premultiplied form, as CSS Images 4 says, and looked up in
-// a 1024-entry table built once per gradient (the Blend2D approach).
+// Gradients: linear, radial (two-point conical) and sweep, looked up in a 1024-entry color table.
 
 import "std/mem";
 import "../core/base";
@@ -12,11 +9,10 @@ export const CANVAS_LINEAR: int32 = 1;
 export const CANVAS_RADIAL: int32 = 2;
 export const CANVAS_SWEEP: int32 = 3;
 
-/// How a gradient or pattern goes on past its ends.
-export const CANVAS_PAD: int32 = 0;       // the end colors carry on
-export const CANVAS_REPEAT: int32 = 1;    // it starts over
-export const CANVAS_REFLECT: int32 = 2;   // it runs back and forth
-export const CANVAS_DECAL: int32 = 3;     // patterns only: transparent outside
+export const CANVAS_PAD: int32 = 0;  // the end colors carry on
+export const CANVAS_REPEAT: int32 = 1;  // it starts over
+export const CANVAS_REFLECT: int32 = 2;  // it runs back and forth
+export const CANVAS_DECAL: int32 = 3;  // patterns only: transparent outside
 
 export const CANVAS_LUT_SIZE: int32 = 1024;
 
@@ -24,14 +20,14 @@ export struct CanvasStop { offset: float32; color: CanvasColor; }
 
 export struct CanvasGradient {
   kind: int32;
-  x0: float32; y0: float32; r0: float32;   // start point / circle; sweep center
-  x1: float32; y1: float32; r1: float32;   // end point / circle
+  x0: float32; y0: float32; r0: float32;
+  x1: float32; y1: float32; r1: float32;
   angle: float32;                          // sweep: start angle in radians
   stops: CanvasStop*;
   nstops: int32;
   cap_stops: int32;
   spread: int32;
-  m: CanvasTransform;                      // gradient space to user space
+  m: CanvasTransform;
   lut: uint32*;
   lut_opacity: float32;
   lut_ok: bool;
@@ -44,13 +40,11 @@ fn init(g: CanvasGradient*, kind: int32) {
   g->spread = CANVAS_PAD;
 }
 
-/// A linear gradient from (x0, y0) to (x1, y1).
 export fn canvas_linear_gradient(g: CanvasGradient*, x0: float32, y0: float32, x1: float32, y1: float32) {
   init(g, CANVAS_LINEAR);
   g->x0 = x0; g->y0 = y0; g->x1 = x1; g->y1 = y1;
 }
 
-/// A radial gradient between circle (x0, y0, r0) and circle (x1, y1, r1).
 export fn canvas_radial_gradient(g: CanvasGradient*, x0: float32, y0: float32, r0: float32, x1: float32, y1: float32, r1: float32) {
   init(g, CANVAS_RADIAL);
   g->x0 = x0; g->y0 = y0; g->r0 = canvas_maxf(r0, 0.0);
@@ -90,7 +84,6 @@ export fn canvas_gradient_spread(g: CanvasGradient*, spread: int32) {
   g->spread = spread;
 }
 
-/// Sets the gradient's own transform (gradient space to user space).
 export fn canvas_gradient_transform(g: CanvasGradient*, m: CanvasTransform) {
   g->m = m;
 }

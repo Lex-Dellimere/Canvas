@@ -33,7 +33,6 @@ export fn t_near(name: string, got: float32, want: float32, tol: float32) {
   }
 }
 
-// xorshift64* so tests repeat.
 var g_rng: uint64 = 88172645463325252;
 export fn t_seed(s: uint64) { g_rng = s; if (g_rng == 0) { g_rng = 1; } }
 export fn t_rand() -> uint64 {
@@ -43,7 +42,6 @@ export fn t_rand() -> uint64 {
   return g_rng * 2685821657736338717;
 }
 
-/// A random float in [lo, hi).
 export fn t_randf(lo: float32, hi: float32) -> float32 {
   var u: float32 = (float32)(t_rand() >> 40) / 16777216.0;
   return lo + (hi - lo) * u;
@@ -58,13 +56,10 @@ export fn t_done(what: string) -> int32 {
   return 0;
 }
 
-// ---- a tiny line tokenizer ----
-
 export struct TLine { p: uint8*; n: int64; i: int64; }
 
 @inline fn ws(c: uint8) -> bool { return c == 32 || c == 9 || c == 13; }
 
-/// The next space-separated word, or "" at the end.
 export fn t_word(l: TLine*) -> string {
   while (l->i < l->n && ws(l->p[l->i])) { l->i = l->i + 1; }
   var s: int64 = l->i;
@@ -72,7 +67,6 @@ export fn t_word(l: TLine*) -> string {
   return cv.str_from_bytes((cstring)(l->p + s), l->i - s);
 }
 
-/// Everything left on the line.
 export fn t_rest(l: TLine*) -> string {
   while (l->i < l->n && ws(l->p[l->i])) { l->i = l->i + 1; }
   var s: int64 = l->i;
@@ -80,7 +74,6 @@ export fn t_rest(l: TLine*) -> string {
   return cv.str_from_bytes((cstring)(l->p + s), l->n - s);
 }
 
-/// A decimal number like -12.5 or 3e2.
 export fn t_num(s: string) -> float32 {
   var i: int64 = 0;
   var n: int64 = (int64)s.length;
@@ -97,7 +90,6 @@ export fn t_num(s: string) -> float32 {
   return (float32)v;
 }
 
-/// A hex number like ff8000ff.
 export fn t_hex(s: string) -> uint32 {
   var v: uint32 = 0;
   for i in 0..(int64)s.length {

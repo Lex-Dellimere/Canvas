@@ -1,6 +1,4 @@
-// Unit tests: pixmaps, transforms, paths, SVG path data, exact coverage
-// areas, strokes, dashes, gradients, blend formulas, clipping, patterns
-// and bad input.
+// Unit tests for canvas.
 
 import "std/io";
 import "std/mem";
@@ -66,7 +64,6 @@ fn test_pixmap() {
   canvas_pixmap_free(&pm);
   t_eq("too big", (int64)canvas_pixmap_new(&pm, 40000, 10), (int64)CANVAS_E_LIMIT);
   t_eq("bad size", (int64)canvas_pixmap_new(&pm, 0, 10), (int64)CANVAS_E_ARG);
-  // BGRA storage reads back in RGBA order
   var mem: uint8* = (uint8*)calloc(64, 1);
   var b: CanvasPixmap;
   t_eq("wrap", (int64)canvas_pixmap_wrap(&b, mem, 4, 4, 0, CANVAS_BGRA), 0);
@@ -100,11 +97,11 @@ fn test_transform() {
 
 fn test_path() {
   var p: CanvasPath;
-  canvas_line_to(&p, 5.0, 5.0);           // no current point: a move
+  canvas_line_to(&p, 5.0, 5.0);
   t_eq("line as move", (int64)p.verbs[0], (int64)CANVAS_MOVE);
   canvas_line_to(&p, 10.0, 5.0);
   canvas_close(&p);
-  canvas_line_to(&p, 20.0, 20.0);         // after close: new contour at the start
+  canvas_line_to(&p, 20.0, 20.0);
   t_eq("verbs", p.nverbs, 5);
   t_eq("move after close", (int64)p.verbs[3], (int64)CANVAS_MOVE);
   t_near("move at start", p.pts[4], 5.0, 0.0);
@@ -140,7 +137,6 @@ fn test_svg() {
   t_near("svg S reflects", p.pts[8], 10.0, 0.0);
   t_near("svg S reflects y", p.pts[9], -10.0, 0.0);
   canvas_path_reset(&p);
-  // errors keep what came before
   t_eq("svg error", (int64)canvas_svg_path("M0 0 L10 10 L20 x", &p), (int64)CANVAS_E_PARSE);
   t_eq("svg kept", p.nverbs, 2);
   canvas_path_reset(&p);
@@ -156,16 +152,13 @@ fn test_areas() {
   t_near("rect area", fill_svg(&f, "M10.25 10.5 H40.75 V30.125 H10.25 Z", CANVAS_NONZERO), 30.5 * 19.625, 0.25);
   t_near("triangle area", fill_svg(&f, "M3.3 7.1 L60.2 20.9 L20.4 55.5 Z", CANVAS_NONZERO), 1258.99, 0.25);
   t_near("circle area", fill_svg(&f, "M32 12 A20 20 0 1 1 31.999 12 Z", CANVAS_NONZERO), 1256.64, 0.4);
-  // two rects the same way round: union; opposite: a hole
   t_near("nonzero union", fill_svg(&f, "M10 10 H40 V40 H10 Z M20 20 H50 V50 H20 Z", CANVAS_NONZERO), 900.0 + 900.0 - 400.0, 0.01);
   t_near("evenodd hole", fill_svg(&f, "M10 10 H40 V40 H10 Z M20 20 H50 V50 H20 Z", CANVAS_EVENODD), 900.0 + 900.0 - 800.0, 0.01);
   t_near("nonzero reversed", fill_svg(&f, "M10 10 H50 V50 H10 Z M20 20 V40 H40 V20 Z", CANVAS_NONZERO), 1600.0 - 400.0, 0.01);
   // a half-covered pixel row repeated: exact areas at any position
   t_near("sliver", fill_svg(&f, "M0 10.3 H64 V10.4 H0 Z", CANVAS_NONZERO), 6.4, 0.15);
-  // off the pixmap
   t_near("clipped", fill_svg(&f, "M-10 -10 H100 V100 H-10 Z", CANVAS_NONZERO), 4096.0, 0.01);
   t_near("outside", fill_svg(&f, "M100 100 H200 V200 Z", CANVAS_NONZERO), 0.0, 0.0);
-  // hard edges: whole pixels only
   fix_reset(&f);
   canvas_svg_path("M10.3 10.3 L50.7 12.2 L30.1 50.5 Z", &f.path);
   var p: CanvasPaint = canvas_paint_hex(0x000000ff);
@@ -198,25 +191,20 @@ fn test_strokes() {
   st.join = CANVAS_JOIN_MITER;
   t_near("ring", stroke_svg(&f, "M48 28 A20 20 0 1 1 47.999 28 Z", &st), 753.98, 0.5);
   t_near("closed square", stroke_svg(&f, "M20 20 H60 V60 H20 Z", &st), 46.0 * 46.0 - 34.0 * 34.0, 0.05);
-  // a line that doubles back on itself covers each pixel once
   t_near("doubled line", stroke_svg(&f, "M10 20 H70 H10", &st), 360.0, 0.3);
-  // crossing lines: the crossing counts once
   t_near("crossing", stroke_svg(&f, "M10 40 H70 M40 10 V70", &st), 720.0 - 36.0, 0.05);
-  // zero-length contours draw dots with round and square caps
   st.cap = CANVAS_CAP_ROUND;
   t_near("dot", stroke_svg(&f, "M30 30 Z", &st), 28.274, 0.3);
   st.cap = CANVAS_CAP_SQUARE;
   t_near("square dot", stroke_svg(&f, "M30 30 L30 30", &st), 36.0, 0.05);
   st.cap = CANVAS_CAP_BUTT;
   t_near("butt dot", stroke_svg(&f, "M30 30 L30 30", &st), 0.0, 0.0);
-  // dashes
   var d: float32[2] = [10.0, 5.0];
   st.dashes = &d[0];
   st.ndashes = 2;
   t_near("dashes", stroke_svg(&f, "M5 20 H80", &st), 5.0 * 10.0 * 6.0, 0.05);
   st.dash_offset = 5.0;
   t_near("dash offset", stroke_svg(&f, "M5 20 H80", &st), (5.0 + 4.0 * 10.0 + 5.0) * 6.0, 0.05);
-  // dashes far off the pixmap are skipped, and the pattern stays in step
   var off_path: string = "M5 20 H2005 V60 H5 L5 80 L1000005 85 L5 90";
   var culled: float32 = stroke_svg(&f, off_path, &st);
   var whole: CanvasPath;
@@ -235,14 +223,11 @@ fn test_strokes() {
   t_near("bad dashes draw solid", stroke_svg(&f, "M5 20 H80", &st), 450.0, 0.05);
   st.dashes = (float32*)0;
   st.ndashes = 0;
-  // hairline: one device pixel wide whatever the transform
   var hair: CanvasStroke = canvas_stroke(0.0);
   canvas_set_transform(&f.ctx, canvas_scaling(4.0, 4.0));
   t_near("hairline", stroke_svg(&f, "M2 5.125 H17", &hair), 60.0, 0.05);
-  // a stroke under a transform scales with it
   t_near("scaled stroke", stroke_svg(&f, "M2 5 H17", &st), 60.0 * 24.0, 0.1);
   canvas_set_transform(&f.ctx, canvas_identity());
-  // the outline as a path fills to the same area
   var out: CanvasPath;
   canvas_path_reset(&f.path);
   canvas_svg_path("M10 50 Q 40 0 80 50", &f.path);
@@ -263,7 +248,6 @@ fn test_gradients() {
   canvas_gradient_add_stop(&g, 0.0, canvas_hex(0xff0000ff));
   canvas_gradient_add_stop(&g, 1.0, canvas_hex(0x0000ff00));
   var lut: uint32* = canvas_gradient_lut(&g, 1.0);
-  // premultiplied mixing: half way is half red, no blue, half alpha
   var mid: uint32 = lut[512];
   t_near("premul mid red", (float32)(mid & 255), 127.5, 1.5);
   t_eq("premul mid blue", (int64)((mid >> 16) & 255), 0);
@@ -273,7 +257,6 @@ fn test_gradients() {
   t_near("spread reflect", canvas_spread_t(1.25, CANVAS_REFLECT), 0.75, 0.0001);
   t_near("spread reflect neg", canvas_spread_t(-0.25, CANVAS_REFLECT), 0.25, 0.0001);
   canvas_gradient_free(&g);
-  // a sweep gradient goes clockwise from its start angle
   var f: Fix;
   fix_new(&f, 64, 64);
   var sw: CanvasGradient;
@@ -282,12 +265,11 @@ fn test_gradients() {
   canvas_gradient_add_stop(&sw, 1.0, canvas_hex(0xffffffff));
   var p: CanvasPaint = canvas_paint_gradient(&sw);
   canvas_fill_rect(&f.ctx, 0.0, 0.0, 64.0, 64.0, &p);
-  var below: uint32 = canvas_pixmap_get(&f.pm, 32, 60) & 255;   // a quarter turn
-  var left: uint32 = canvas_pixmap_get(&f.pm, 4, 32) & 255;     // half a turn
+  var below: uint32 = canvas_pixmap_get(&f.pm, 32, 60) & 255;
+  var left: uint32 = canvas_pixmap_get(&f.pm, 4, 32) & 255;
   t_near("sweep quarter", (float32)below, 64.0, 3.0);
   t_near("sweep half", (float32)left, 128.0, 3.0);
   canvas_gradient_free(&sw);
-  // a gradient with no stops paints nothing
   var none: CanvasGradient;
   canvas_linear_gradient(&none, 0.0, 0.0, 1.0, 0.0);
   fix_reset(&f);
@@ -302,7 +284,6 @@ fn test_blend() {
   var d: float32[4] = [0.0, 0.5, 1.0, 1.0];
   var o: float32[4];
   canvas_blend_px(CANVAS_MULTIPLY, &s[0], &d[0], &o[0]);
-  // straight src (1, .5, 0) a .5; dst (0, .5, 1) a 1
   t_near("multiply r", o[0], 0.5 * 0.0 + 0.0 * 0.5 + 0.5 * 1.0 * 0.0, 0.001);
   t_near("multiply g", o[1], 0.0 + 0.5 * 0.5 + 0.5 * 0.25, 0.001);
   t_near("multiply a", o[3], 1.0, 0.001);
@@ -338,7 +319,6 @@ fn test_clip() {
   fix_reset(&f);
   canvas_fill_rect(&f.ctx, 0.0, 0.0, 64.0, 64.0, &p);
   t_near("restore clears clip", area(&f.pm), 4096.0, 0.01);
-  // anti-aliased clip edge: half pixels
   canvas_save(&f.ctx);
   canvas_clip_rect(&f.ctx, 10.5, 10.0, 20.0, 20.0);
   fix_reset(&f);
@@ -349,7 +329,7 @@ fn test_clip() {
   canvas_fill_rect(&f.ctx, 0.0, 0.0, 64.0, 64.0, &p);
   t_near("reset clip", area(&f.pm), 4096.0, 0.01);
   canvas_restore(&f.ctx);
-  canvas_restore(&f.ctx);   // one too many: does nothing
+  canvas_restore(&f.ctx);
   t_eq("save count", (int64)canvas_save_count(&f.ctx), 0);
   fix_free(&f);
 }
@@ -368,7 +348,6 @@ fn test_pattern() {
   } }
   t_ok("draw pixmap copies exactly", same);
   t_eq("draw pixmap stays inside", (int64)canvas_pixmap_get(&f.pm, 4, 7), 0);
-  // repeat pattern
   var pt: CanvasPattern;
   canvas_pattern(&pt, &src);
   pt.filter = CANVAS_NEAREST;
@@ -379,7 +358,6 @@ fn test_pattern() {
   pt.spread_x = CANVAS_REFLECT;
   canvas_fill_rect(&f.ctx, 0.0, 0.0, 32.0, 32.0, &p);
   t_eq("pattern reflects", (int64)canvas_pixmap_get(&f.pm, 9, 0), (int64)canvas_pixmap_get(&src, 6, 0));
-  // half opacity
   fix_reset(&f);
   p.opacity = 0.5;
   pt.spread_x = CANVAS_REPEAT;

@@ -1,11 +1,4 @@
-// The stroker: turns polylines into the outline of a stroke, filled with
-// the non-zero rule. It follows Skia's SkStroke: each contour gives an
-// outer and an inner offset side; joins go on the outer side, and the
-// inner side passes through the corner point, so overlaps keep the same
-// winding and fill solid. Joins and caps follow SVG 2 (miter with a miter
-// limit falling back to bevel, round, bevel; butt, round, square caps).
-// Points inside a flattened curve get round joins, so curves stay smooth
-// at any width.
+// The stroker: polylines to a stroke outline filled non-zero; joins and caps follow SVG 2.
 
 import "std/mem";
 import "../core/base";
@@ -19,9 +12,7 @@ export const CANVAS_CAP_BUTT: int32 = 0;
 export const CANVAS_CAP_ROUND: int32 = 1;
 export const CANVAS_CAP_SQUARE: int32 = 2;
 
-/// The most points a stroke outline may have; past it a stroke is refused
-/// (CANVAS_E_LIMIT), so absurd input (a huge width with tiny round-capped
-/// dashes) cannot eat all memory and time.
+/// The most points a stroke outline may have; past it a stroke fails with CANVAS_E_LIMIT.
 export const CANVAS_MAX_OUTLINE: int64 = 4000000;
 
 export struct CanvasStroke {
@@ -34,7 +25,6 @@ export struct CanvasStroke {
   dash_offset: float32;
 }
 
-/// A solid stroke of width w with miter joins, butt caps and miter limit 4.
 export fn canvas_stroke(w: float32) -> CanvasStroke {
   var s: CanvasStroke;
   s.width = w;
@@ -47,7 +37,6 @@ export fn canvas_stroke(w: float32) -> CanvasStroke {
   return s;
 }
 
-// One side of the outline, in order.
 struct Side { xy: float32*; n: int64; cap: int64; failed: bool; }
 
 fn side_add(s: Side*, x: float32, y: float32) {
@@ -68,10 +57,10 @@ fn side_add(s: Side*, x: float32, y: float32) {
 export struct CanvasStroker {
   left: Side;
   right: Side;
-  pts: float32*;    // the cleaned contour
+  pts: float32*;
   flg: uint8*;
   cap_pts: int64;
-  hw: float32;      // half width
+  hw: float32;
   tol: float32;
   miter: float32;
   join: int32;
@@ -86,11 +75,8 @@ export fn canvas_stroker_free(k: CanvasStroker*) {
   memset(k, 0, sizeof(CanvasStroker));
 }
 
-// Points of an arc around (cx, cy) from vector (ax, ay) turning by angle
-// ang (signed), not including the first point, including the last.
 fn arc_pts(k: CanvasStroker*, s: Side*, cx: float32, cy: float32, ax: float32, ay: float32, ang: float32) {
   var r: float32 = k->hw;
-  // step so the chord strays at most tol from the circle
   var e: float32 = 1.0 - k->tol / r;
   var step: float32 = CANVAS_PI / 2.0;
   if (e > 0.0) { step = 2.0 * canvas_acos(e); }
@@ -115,8 +101,6 @@ fn arc_pts(k: CanvasStroker*, s: Side*, cx: float32, cy: float32, ax: float32, a
   side_add(s, cx + ex, cy + ey);
 }
 
-// The join at point (px, py) between directions u0 and u1 (unit vectors).
-// l0 and l1 are the lengths of the segments before and after.
 fn join_at(k: CanvasStroker*, px: float32, py: float32, u0x: float32, u0y: float32, u1x: float32, u1y: float32, l0: float32, l1: float32, smooth: bool) {
   var hw: float32 = k->hw;
   var n0x: float32 = -u0y * hw; var n0y: float32 = u0x * hw;
@@ -128,16 +112,10 @@ fn join_at(k: CanvasStroker*, px: float32, py: float32, u0x: float32, u0y: float
     side_add(&k->right, px - n1x, py - n1y);
     return;
   }
-  // the side the path turns away from is the outer side
   var outer: Side* = &k->left;
   var inner: Side* = &k->right;
   var sg: float32 = 1.0;
   if (cross > 0.0) { outer = &k->right; inner = &k->left; sg = -1.0; }
-  // Inner side. Where the two inner offset lines cross within both
-  // segments, that crossing is the corner: no overlap, so pixels on the
-  // inner edge get exact coverage (an area rasteriser over-covers where a
-  // path overlaps itself at an edge). Otherwise go through the corner
-  // point, as Skia does; the overlap then fills solid with non-zero.
   var t: float32 = hw * canvas_absf(cross) / (1.0 + dot);
   if (dot > -0.99 && t <= 0.5 * l0 && t <= 0.5 * l1) {
     var f0: float32 = 1.0 / (1.0 + dot);
@@ -147,7 +125,6 @@ fn join_at(k: CanvasStroker*, px: float32, py: float32, u0x: float32, u0y: float
     side_add(inner, px, py);
     side_add(inner, px - sg * n1x, py - sg * n1y);
   }
-  // outer side
   var ax: float32 = sg * n0x; var ay: float32 = sg * n0y;
   var bx: float32 = sg * n1x; var by: float32 = sg * n1y;
   side_add(outer, px + ax, py + ay);
@@ -159,7 +136,6 @@ fn join_at(k: CanvasStroker*, px: float32, py: float32, u0x: float32, u0y: float
     return;
   }
   if (j == CANVAS_JOIN_MITER && dot > -0.9999) {
-    // miter length / width = 1 / sin(theta / 2) = 1 / sqrt((1 + dot) / 2)
     var q: float32 = (1.0 + dot) * 0.5;
     if (q * k->miter * k->miter >= 1.0) {
       var f: float32 = 1.0 / (1.0 + dot);
@@ -169,8 +145,6 @@ fn join_at(k: CanvasStroker*, px: float32, py: float32, u0x: float32, u0y: float
   side_add(outer, px + bx, py + by);
 }
 
-// A cap at point (px, py) going out along unit direction (ux, uy), from
-// the side at +n to the side at -n, where n is the left normal of u.
 fn cap_at(k: CanvasStroker*, s: Side*, px: float32, py: float32, ux: float32, uy: float32) {
   var hw: float32 = k->hw;
   var nx: float32 = -uy * hw; var ny: float32 = ux * hw;
@@ -194,7 +168,6 @@ fn emit(out: CanvasPoly*, s: Side*, from: int64, to: int64, back: bool) {
   }
 }
 
-// A dot for a zero-length contour with round or square caps.
 fn dot_at(k: CanvasStroker*, out: CanvasPoly*, px: float32, py: float32) {
   if (k->capstyle == CANVAS_CAP_BUTT) { return; }
   var hw: float32 = k->hw;
@@ -219,8 +192,6 @@ fn unit(dx: float32, dy: float32, ux: float32*, uy: float32*) -> float32 {
   return l;
 }
 
-/// Strokes every contour of q into out (added to what is there), with
-/// line width w. tol is the flattening tolerance for round parts.
 export fn canvas_stroke_poly(k: CanvasStroker*, q: CanvasPoly*, st: CanvasStroke*, w: float32, tol: float32, out: CanvasPoly*) -> bool {
   k->hw = w * 0.5;
   k->tol = canvas_maxf(tol, 0.001);
@@ -242,7 +213,6 @@ export fn canvas_stroke_poly(k: CanvasStroker*, q: CanvasPoly*, st: CanvasStroke
       if (k->pts == 0 || k->flg == 0) { k->cap_pts = 0; return false; }
       k->cap_pts = ct->count;
     }
-    // drop repeated points
     var src: float32* = q->xy + ct->start * 2;
     var n: int64 = 0;
     for i in 0..ct->count {
@@ -271,7 +241,6 @@ export fn canvas_stroke_poly(k: CanvasStroker*, q: CanvasPoly*, st: CanvasStroke
       var su: float32 = ux; var sv: float32 = uy;
       for i in 1..(n - 1) {
         var lb: float32 = unit(p[(i + 1) * 2] - p[i * 2], p[(i + 1) * 2 + 1] - p[i * 2 + 1], &vx, &vy);
-        // the first and last segments have no join at their far end
         var ea: float32 = la; var eb: float32 = lb;
         if (i == 1) { ea = 2.0 * la; }
         if (i == n - 2) { eb = 2.0 * lb; }
@@ -282,7 +251,6 @@ export fn canvas_stroke_poly(k: CanvasStroker*, q: CanvasPoly*, st: CanvasStroke
       var ex: float32 = p[(n - 1) * 2]; var ey: float32 = p[(n - 1) * 2 + 1];
       side_add(&k->left, ex - uy * k->hw, ey + ux * k->hw);
       side_add(&k->right, ex + uy * k->hw, ey - ux * k->hw);
-      // outline: left forward, end cap, right backward, start cap
       canvas_poly_begin(out);
       emit(out, &k->left, 0, k->left.n, false);
       var capside: Side;
@@ -296,7 +264,6 @@ export fn canvas_stroke_poly(k: CanvasStroker*, q: CanvasPoly*, st: CanvasStroke
       if (capside.xy != 0) { free(capside.xy); }
       canvas_poly_close(out);
     } else {
-      // closed: join at every point, first point last
       var lc: float32 = unit(p[0] - p[(n - 1) * 2], p[1] - p[(n - 1) * 2 + 1], &ux, &uy);
       for i in 0..n {
         var j: int64 = i + 1;

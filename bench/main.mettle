@@ -1,5 +1,4 @@
-// Benchmark: the same drawing work as tools/bench_ref.py does with cairo.
-// Run with `mbuild bench` (release build). Times are the best of 5 runs.
+// Benchmark of the same drawing work as tools/bench_ref.py does with cairo.
 
 import "std/io";
 import "std/bench";

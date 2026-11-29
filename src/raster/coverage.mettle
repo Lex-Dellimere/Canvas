@@ -1,19 +1,4 @@
-// The fill rasteriser: exact-area anti-aliasing by signed-area
-// accumulation, the method of FreeType's "gray" rasteriser, font-rs and
-// stb_truetype 2, as used in MythicUI. Each line adds the area it covers
-// to cells; a running sum along each row gives the winding coverage.
-// Non-zero coverage is min(1, |sum|), even-odd folds the sum into [0, 1]
-// (as Blend2D does).
-//
-// Work goes in bands of 16 rows so memory stays small for big pixmaps,
-// with edges sorted by their top so each band sees only its own.
-//
-// The running sum is exact while no part of a pixel is covered twice. Where
-// a path overlaps itself (strokes that cross, overlapping contours), a
-// pixel holding both a doubly covered part and an empty part would come out
-// too dark. A row whose sum goes past 1 has such overlap, so that row is
-// done again with 4 sub-rows, each clamped on its own (FreeType does the
-// same for overlapping glyphs, with 4x4 supersampling).
+// The fill rasteriser: exact-area anti-aliasing by signed-area accumulation; rows with overlap are redone in 4 sub-rows.
 
 import "std/mem";
 import "../core/base";
@@ -23,7 +8,7 @@ export const CANVAS_NONZERO: int32 = 0;
 export const CANVAS_EVENODD: int32 = 1;
 
 const BAND: int32 = 16;
-const SUB: int32 = 4;     // sub-rows for rows with overlap
+const SUB: int32 = 4;
 const BIG: float32 = 4000000.0;
 
 export struct CanvasEdge { x0: float32; y0: float32; x1: float32; y1: float32; top: float32; }
@@ -40,8 +25,8 @@ export struct CanvasRaster {
   rmax: int32*;
   cov: uint8*;
   cap_cov: int64;
-  acc2: float32*;       // SUB sub-rows for one pixel row
-  fcov: float32*;       // coverage of one row while summing sub-rows
+  acc2: float32*;
+  fcov: float32*;
   rmin2: int32*;
   rmax2: int32*;
   failed: bool;
@@ -83,8 +68,6 @@ fn add_edge(r: CanvasRaster*, x0: float32, y0: float32, x1: float32, y1: float32
   r->nedges = r->nedges + 1;
 }
 
-/// Turns every contour of q into edges (each contour closed), dropping
-/// edges above, below or right of the box [bx0, bx1) x [by0, by1).
 export fn canvas_raster_edges(r: CanvasRaster*, q: CanvasPoly*, bx0: int32, by0: int32, bx1: int32, by1: int32) {
   r->nedges = 0;
   r->failed = false;
@@ -114,7 +97,6 @@ export fn canvas_raster_edges(r: CanvasRaster*, q: CanvasPoly*, bx0: int32, by0:
   }
 }
 
-// Heap sort of the edges by top.
 fn sift(e: CanvasEdge*, start: int64, n: int64) {
   var root: int64 = start;
   while (true) {
@@ -143,11 +125,8 @@ fn sort_edges(e: CanvasEdge*, n: int64) {
   }
 }
 
-// The band being filled.
 struct Band { acc: float32*; stride: int32; w: int32; h: int32; rmin: int32*; rmax: int32*; }
 
-// One piece of a line that does not cross x = 0 or x = w (its ends may lie
-// outside, and are clamped onto the border). Coordinates are band-local.
 fn acc_piece(b: Band*, x0: float32, y0: float32, x1: float32, y1: float32) {
   if (y0 == y1) { return; }
   var dir: float32 = 1.0;
@@ -254,9 +233,6 @@ fn acc_line(b: Band*, x0: float32, y0: float32, x1: float32, y1: float32) {
   return v;
 }
 
-// Redoes pixel row y (band-local row, band top y0) with SUB sub-rows.
-// Writes coverage bytes for [lo, hi] into cov and returns false when the
-// row came out empty.
 fn redo_row(r: CanvasRaster*, nact: int64, bx0: int32, y: int32, w: int32, rule: int32, aa: bool, out: uint8*, lo: int32*, hi: int32*) -> bool {
   var b: Band;
   b.acc = r->acc2;
@@ -299,7 +275,6 @@ fn redo_row(r: CanvasRaster*, nact: int64, bx0: int32, y: int32, w: int32, rule:
     }
     x = canvas_maxi(end + 1, l);
     while (x <= h) { a[x] = 0.0; x = x + 1; }
-    // past the last edge this sub-row's coverage stays as it is
     var v: float32 = rule_cov(s, rule) * inv;
     if (v > 0.0 && end < w - 1) {
       var x3: int32 = end + 1;
@@ -364,8 +339,6 @@ fn ensure(r: CanvasRaster*, w: int32) -> bool {
   return true;
 }
 
-// A row waiting to be sent: it is redone first if it or a row next to it
-// turned out to overlap.
 struct Pend { y: int32; first: int32; last: int32; over: bool; need: bool; live: bool; cov: uint8*; }
 
 fn flush(r: CanvasRaster*, pd: Pend*, nact: int64, bx0: int32, w: int32, rule: int32, aa: bool,
@@ -380,10 +353,8 @@ fn flush(r: CanvasRaster*, pd: Pend*, nact: int64, bx0: int32, w: int32, rule: i
   if (first >= 0) { sink(ctx, pd->y, bx0 + first, last - first + 1, pd->cov + first); }
 }
 
-/// Fills the edges inside the box [bx0, bx1) x [by0, by1) with a fill rule.
-/// For each row with coverage, calls sink(ctx, y, x, n, cov) with n coverage
-/// bytes for pixels x .. x + n - 1. aa false gives hard edges (a pixel is
-/// in when at least half of it is covered).
+/// Fills the edges in the box [bx0, bx1) x [by0, by1), calling sink(ctx, y, x, n, cov) per row with n coverage bytes.
+/// aa false gives hard edges (covered at least half).
 export fn canvas_raster_fill(r: CanvasRaster*, bx0: int32, by0: int32, bx1: int32, by1: int32, rule: int32, aa: bool,
                              sink: fn(rawptr, int32, int32, int32, uint8*) -> void, ctx: rawptr) -> bool {
   if (r->failed) { return false; }
@@ -400,7 +371,6 @@ export fn canvas_raster_fill(r: CanvasRaster*, bx0: int32, by0: int32, bx1: int3
   var fx0: float32 = (float32)bx0;
   var next: int64 = 0;
   var nact: int64 = 0;
-  // two row buffers: the pending row and the current one
   var bufs: uint8* = r->cov;
   var cur: int32 = 0;
   var pd: Pend;
@@ -417,8 +387,6 @@ export fn canvas_raster_fill(r: CanvasRaster*, bx0: int32, by0: int32, bx1: int3
       nact = nact + 1;
       next = next + 1;
     }
-    // keep edges that reach the row above the band, which may still be
-    // redone as the pending row
     var keep: int64 = 0;
     for i in 0..nact {
       var e: CanvasEdge* = r->edges + r->active[i];
@@ -430,7 +398,6 @@ export fn canvas_raster_fill(r: CanvasRaster*, bx0: int32, by0: int32, bx1: int3
     if (nact == 0) {
       flush(r, &pd, nact, bx0, w, rule, aa, sink, ctx);
       if (next >= r->nedges) { break; }
-      // skip empty bands up to the next edge
       var t: int32 = canvas_floor_i(r->edges[next].top);
       if (t > y1) {
         var skip: int32 = by0 + ((t - by0) / BAND) * BAND;
@@ -462,8 +429,6 @@ export fn canvas_raster_fill(r: CanvasRaster*, bx0: int32, by0: int32, bx1: int3
         while (x <= end) {
           var d: float32 = a[x];
           if (d == 0.0 && x > lo) {
-            // no edge here: the coverage carries on unchanged, so fill
-            // the whole run at once (the inside of a shape)
             var j: int32 = x + 1;
             while (j <= end && a[j] == 0.0) { j = j + 1; }
             memset(cov + x, c, (int64)(j - x));
@@ -488,14 +453,12 @@ export fn canvas_raster_fill(r: CanvasRaster*, bx0: int32, by0: int32, bx1: int3
         }
         x = canvas_maxi(end + 1, lo);
         while (x <= hi) { a[x] = 0.0; x = x + 1; }
-        // past the last edge the coverage stays as it is
         if (end < w - 1 && c != 0) {
           memset(cov + end + 1, c, (int64)(w - 1 - end));
           if (first < 0) { first = end + 1; }
           last = w - 1;
         }
       }
-      // the pending row is the one just above: send it now
       if (pd.live && pd.y == y - 1) {
         if (over) { pd.need = true; }
         flush(r, &pd, nact, bx0, w, rule, aa, sink, ctx);

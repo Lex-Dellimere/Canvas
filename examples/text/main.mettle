@@ -1,7 +1,4 @@
-// text: draws a line of text, filled with a gradient and outlined, into
-// text.png.
-//
-//   mbuild run text -- /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf "Hello"
+// text: a line of text filled with a gradient and outlined, saved as text.png.
 
 import "std/io";
 import "std/mem";

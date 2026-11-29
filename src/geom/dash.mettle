@@ -1,8 +1,4 @@
-// Dashing: cuts polylines into dashes by length, as SVG's
-// stroke-dasharray and stroke-dashoffset say. An odd list is repeated to
-// make it even; a list with a negative value or a zero total is ignored.
-// The pattern starts over on each contour. On a closed contour, a dash
-// running over the start joins the first dash (as Skia does).
+// Dashing: polylines cut by length as SVG stroke-dasharray and stroke-dashoffset say.
 
 import "../core/base";
 import "flatten";
@@ -13,7 +9,6 @@ fn piece_begin(out: CanvasPoly*, x: float32, y: float32) {
   canvas_poly_add(out, x, y, 0);
 }
 
-// Where the dash pattern stands.
 struct DS {
   di: int32; on: bool; left: float32; pieces: int64;
   d: float32*; nd: int32; n: int32; k: float32; total: float32;
@@ -25,8 +20,6 @@ struct DS {
   st->left = st->d[st->di % st->nd] * st->k;
 }
 
-// Moves the pattern along len without making dashes; the stretch ends at
-// (bx, by), where a dash that is on goes on.
 fn ds_skip(st: DS*, out: CanvasPoly*, len: float32, bx: float32, by: float32) {
   var rem: float32 = len;
   var switched: bool = false;
@@ -34,7 +27,6 @@ fn ds_skip(st: DS*, out: CanvasPoly*, len: float32, bx: float32, by: float32) {
     rem = rem - st->left;
     ds_next(st);
     switched = true;
-    // whole patterns change nothing
     var r64: float64 = (float64)rem;
     r64 = r64 - (float64)st->total * (float64)canvas_floorf((float32)(r64 / (float64)st->total));
     rem = (float32)r64;
@@ -57,7 +49,6 @@ fn ds_skip(st: DS*, out: CanvasPoly*, len: float32, bx: float32, by: float32) {
   }
 }
 
-// Dashes the line (ax, ay)-(bx, by); f is the flag of the end point.
 fn ds_walk(st: DS*, out: CanvasPoly*, ax: float32, ay: float32, bx: float32, by: float32, f: uint8) -> bool {
   var dx: float32 = bx - ax; var dy: float32 = by - ay;
   var len: float32 = canvas_sqrt(dx * dx + dy * dy);
@@ -102,7 +93,6 @@ fn clip_seg(ax: float32, ay: float32, dx: float32, dy: float32, r: CanvasRect*, 
   *t1 = hi;
 }
 
-/// True when the dash list should be used.
 export fn canvas_dash_ok(d: float32*, n: int32) -> bool {
   if (d == 0 || n <= 0) { return false; }
   var total: float32 = 0.0;
@@ -113,11 +103,8 @@ export fn canvas_dash_ok(d: float32*, n: int32) -> bool {
   return total > 0.0 && canvas_finite(total);
 }
 
-/// Dashes every contour of q into out (cleared first), with lengths scaled
-/// by k (to dash in a space other than the one the lengths are in). When
-/// cull is not 0, only the parts of segments inside it get dashes; the rest
-/// only moves the pattern on (Skia culls dashes the same way), so a long
-/// line mostly off the pixmap costs almost nothing.
+/// Dashes every contour of q into out, with lengths scaled by k. When cull is not 0, only dashes inside it
+/// are made and the rest only moves the pattern on.
 export fn canvas_dash_poly(q: CanvasPoly*, d: float32*, nd: int32, offset: float32, k: float32, cull: CanvasRect*, out: CanvasPoly*) -> bool {
   canvas_poly_reset(out);
   var n: int32 = nd;
@@ -128,12 +115,11 @@ export fn canvas_dash_poly(q: CanvasPoly*, d: float32*, nd: int32, offset: float
   // a pattern with tiny dashes on a long path could make millions of
   // pieces; refuse more than this many per contour
   var max_pieces: int64 = 1000000;
-  // starting place in the pattern
   var o64: float64 = (float64)offset * (float64)k;
   if (!canvas_finite(offset)) { o64 = 0.0; }
   var t64: float64 = (float64)total;
   o64 = o64 - t64 * (float64)canvas_floorf((float32)(o64 / t64));
-  if (!(o64 >= 0.0 && o64 < t64)) { o64 = 0.0; }   // too big to place exactly
+  if (!(o64 >= 0.0 && o64 < t64)) { o64 = 0.0; }
   var off: float32 = (float32)o64;
   var start_i: int32 = 0;
   var guard: int32 = 0;
@@ -150,7 +136,7 @@ export fn canvas_dash_poly(q: CanvasPoly*, d: float32*, nd: int32, offset: float
     var p: float32* = q->xy + ct->start * 2;
     var fl: uint8* = q->flags + ct->start;
     var di: int32 = start_i;
-    var left: float32 = d[di % nd] * k - off;   // length left in this dash or gap
+    var left: float32 = d[di % nd] * k - off;
     var on: bool = di % 2 == 0;
     var first_piece: int64 = out->nconts;
     var started_on: bool = on;
@@ -200,10 +186,8 @@ export fn canvas_dash_poly(q: CanvasPoly*, d: float32*, nd: int32, offset: float
       if (pieces > max_pieces || out->failed) { return false; }
     }
     ended_on = on;
-    // join the last dash of a closed contour onto the first
     if (ct->closed && started_on && ended_on && out->nconts - first_piece >= 2) {
       var firstc: CanvasContour = out->conts[first_piece];
-      // append the first piece's points (skipping its first) to the last piece
       for i in 1..firstc.count {
         var xi: float32 = out->xy[(firstc.start + i) * 2];
         var yi: float32 = out->xy[(firstc.start + i) * 2 + 1];
@@ -211,7 +195,6 @@ export fn canvas_dash_poly(q: CanvasPoly*, d: float32*, nd: int32, offset: float
       }
       out->conts[first_piece].count = 0;
     } else if (ct->closed && started_on && ended_on && out->nconts - first_piece == 1 && pieces == 1) {
-      // the whole contour is one dash: keep it closed
       canvas_poly_close(out);
     }
   }

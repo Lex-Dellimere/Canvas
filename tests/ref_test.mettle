@@ -1,7 +1,4 @@
-// Draws every scene in tests/data/scenes.txt and compares it with cairo's
-// rendering (tests/data/ref, made by tools/refs.py). Anti-aliasing methods
-// differ slightly (cairo samples 15 rows a pixel, canvas computes exact
-// areas), so a small per-pixel difference is allowed.
+// Draws tests/data/scenes.txt and compares with cairo's rendering in tests/data/ref.
 
 import "std/io";
 import "std/mem";

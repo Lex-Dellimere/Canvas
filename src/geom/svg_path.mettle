@@ -1,7 +1,4 @@
-// SVG path data ("M10 10 L20 20 Z") to a CanvasPath, following the grammar
-// in SVG 2, section 9.3.9 (and SVG 1.1 section 8.3.9). On an error the
-// path keeps every segment before it, as SVG's error rules say, and the
-// result is CANVAS_E_PARSE.
+// SVG path data to a CanvasPath per SVG 2 section 9.3.9; an error keeps the segments before it.
 
 import "../core/base";
 import "path";
@@ -14,7 +11,6 @@ fn skip_ws(r: Rd*) {
   while (r->i < r->n && is_ws(r->p[r->i])) { r->i = r->i + 1; }
 }
 
-// Skips spaces and at most one comma.
 fn skip_sep(r: Rd*) {
   skip_ws(r);
   if (r->i < r->n && r->p[r->i] == 44) { r->i = r->i + 1; skip_ws(r); }
@@ -35,7 +31,6 @@ fn pow10(e: int32) -> float64 {
   return r;
 }
 
-// A number; false (position unchanged) when there is none.
 fn number(r: Rd*, out: float32*) -> bool {
   var i: int64 = r->i;
   var neg: bool = false;
@@ -85,7 +80,6 @@ fn number(r: Rd*, out: float32*) -> bool {
   return true;
 }
 
-// An arc flag: a single '0' or '1'.
 fn flag(r: Rd*, out: bool*) -> bool {
   if (r->i >= r->n) { return false; }
   var c: uint8 = r->p[r->i];
@@ -95,7 +89,6 @@ fn flag(r: Rd*, out: bool*) -> bool {
   return true;
 }
 
-// Reads k numbers separated by optional commas.
 fn nums(r: Rd*, v: float32*, k: int32) -> bool {
   for j in 0..k {
     if (j > 0) { skip_sep(r); }
@@ -116,10 +109,10 @@ export fn canvas_svg_path_bytes(s: uint8*, n: int64, p: CanvasPath*) -> int32 {
   r.p = s; r.n = n; r.i = 0;
   if (s == 0) { r.n = 0; }
   var cmd: uint8 = 0;
-  var cx: float32 = 0.0; var cy: float32 = 0.0;      // current point
-  var sx: float32 = 0.0; var sy: float32 = 0.0;      // subpath start
-  var lcx: float32 = 0.0; var lcy: float32 = 0.0;    // last control point
-  var last: uint8 = 0;                               // previous command, upper case
+  var cx: float32 = 0.0; var cy: float32 = 0.0;
+  var sx: float32 = 0.0; var sy: float32 = 0.0;
+  var lcx: float32 = 0.0; var lcy: float32 = 0.0;
+  var last: uint8 = 0;
   var first: bool = true;
   var v: float32[7];
   skip_ws(&r);
@@ -151,7 +144,6 @@ export fn canvas_svg_path_bytes(s: uint8*, n: int64, p: CanvasPath*) -> int32 {
       cx = v[0] + ox; cy = v[1] + oy;
       canvas_move_to(p, cx, cy);
       sx = cx; sy = cy;
-      // later pairs are line-tos
       if (rel) { cmd = 108; } else { cmd = 76; }
     } else if (up == 76) {
       if (!nums(&r, &v[0], 2)) { return CANVAS_E_PARSE; }
@@ -208,7 +200,6 @@ export fn canvas_svg_path_bytes(s: uint8*, n: int64, p: CanvasPath*) -> int32 {
   return CANVAS_OK;
 }
 
-/// Parses SVG path data, appending to p.
 export fn canvas_svg_path(text: string, p: CanvasPath*) -> int32 {
   return canvas_svg_path_bytes(text.chars, (int64)text.length, p);
 }

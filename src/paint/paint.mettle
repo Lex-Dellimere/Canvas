@@ -1,5 +1,4 @@
-// CanvasPaint: what a fill or stroke puts down. The source is a gradient
-// when one is set, else a pattern when one is set, else the solid color.
+// CanvasPaint: the gradient if set, else the pattern if set, else the solid color.
 
 import "../core/color";
 import "gradient";
@@ -15,7 +14,6 @@ export struct CanvasPaint {
   anti_alias: bool;
 }
 
-/// Paint with a solid color, source-over, opaque, anti-aliased.
 export fn canvas_paint(c: CanvasColor) -> CanvasPaint {
   var p: CanvasPaint;
   p.color = c;
@@ -27,17 +25,14 @@ export fn canvas_paint(c: CanvasColor) -> CanvasPaint {
   return p;
 }
 
-/// Paint with a solid color given as 0xRRGGBBAA.
 export fn canvas_paint_hex(v: uint32) -> CanvasPaint { return canvas_paint(canvas_hex(v)); }
 
-/// Paint with a gradient.
 export fn canvas_paint_gradient(g: CanvasGradient*) -> CanvasPaint {
   var p: CanvasPaint = canvas_paint(canvas_rgba(0.0, 0.0, 0.0, 1.0));
   p.gradient = g;
   return p;
 }
 
-/// Paint with an image pattern.
 export fn canvas_paint_pattern(pt: CanvasPattern*) -> CanvasPaint {
   var p: CanvasPaint = canvas_paint(canvas_rgba(0.0, 0.0, 0.0, 1.0));
   p.pattern = pt;

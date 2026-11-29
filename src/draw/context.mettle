@@ -1,11 +1,4 @@
-// CanvasContext: draws onto a pixmap with a current transform and clip,
-// kept on a save/restore stack like the HTML canvas.
-//
-//   var ctx: CanvasContext;
-//   canvas_init(&ctx, &pm);
-//   var paint: CanvasPaint = canvas_paint_hex(0x3366ccff);
-//   canvas_fill_path(&ctx, &path, &paint, CANVAS_NONZERO);
-//   canvas_free(&ctx);
+// CanvasContext: draws onto a pixmap with a transform and clip on a save/restore stack.
 
 import "std/mem";
 import "../core/base";
@@ -44,7 +37,6 @@ export struct CanvasContext {
   tmp: CanvasPath;
 }
 
-/// Starts drawing on pm, with no transform and no clip.
 export fn canvas_init(ctx: CanvasContext*, pm: CanvasPixmap*) -> int32 {
   memset(ctx, 0, sizeof(CanvasContext));
   if (pm == 0 || pm->data == 0) { return CANVAS_E_ARG; }
@@ -81,7 +73,6 @@ export fn canvas_free(ctx: CanvasContext*) {
 
 fn top(ctx: CanvasContext*) -> State* { return ctx->states + (ctx->nstates - 1); }
 
-/// Pushes a copy of the transform and clip.
 export fn canvas_save(ctx: CanvasContext*) -> int32 {
   if (ctx->states == 0) { return CANVAS_E_ARG; }
   if (ctx->nstates >= ctx->cap_states) {
@@ -97,7 +88,6 @@ export fn canvas_save(ctx: CanvasContext*) -> int32 {
   return CANVAS_OK;
 }
 
-/// Pops back to the last save. Does nothing with no save left.
 export fn canvas_restore(ctx: CanvasContext*) {
   if (ctx->states == 0 || ctx->nstates <= 1) { return; }
   var s: State* = top(ctx);
@@ -105,13 +95,11 @@ export fn canvas_restore(ctx: CanvasContext*) {
   ctx->nstates = ctx->nstates - 1;
 }
 
-/// How many saves are open.
 export fn canvas_save_count(ctx: CanvasContext*) -> int32 { return ctx->nstates - 1; }
 
 export fn canvas_get_transform(ctx: CanvasContext*) -> CanvasTransform { return top(ctx)->m; }
 export fn canvas_set_transform(ctx: CanvasContext*, m: CanvasTransform) { top(ctx)->m = m; }
 
-/// Multiplies the current transform by m (m applies first).
 export fn canvas_transform(ctx: CanvasContext*, m: CanvasTransform) {
   var s: State* = top(ctx);
   s->m = canvas_t_mul(s->m, m);
@@ -127,7 +115,6 @@ export fn canvas_set_tolerance(ctx: CanvasContext*, tol: float32) {
   if (tol > 0.001 && tol < 100.0) { ctx->tol = tol; }
 }
 
-// The device box of poly ctx->poly, cut to the clip box. False when empty.
 fn draw_box(ctx: CanvasContext*, q: CanvasPoly*, bx0: int32*, by0: int32*, bx1: int32*, by1: int32*) -> bool {
   var s: State* = top(ctx);
   if (q->n == 0) { return false; }
@@ -150,7 +137,6 @@ fn draw_box(ctx: CanvasContext*, q: CanvasPoly*, bx0: int32*, by0: int32*, bx1: 
   return true;
 }
 
-// Fills the device-space poly q with paint p.
 fn fill_poly(ctx: CanvasContext*, q: CanvasPoly*, p: CanvasPaint*, rule: int32) -> int32 {
   var s: State* = top(ctx);
   var bx0: int32 = 0; var by0: int32 = 0; var bx1: int32 = 0; var by1: int32 = 0;
@@ -176,7 +162,6 @@ export fn canvas_fill_path(ctx: CanvasContext*, path: CanvasPath*, p: CanvasPain
   return fill_poly(ctx, &ctx->poly, p, rule);
 }
 
-// The stroke outline of path in device space, in ctx->outline.
 fn outline(ctx: CanvasContext*, path: CanvasPath*, st: CanvasStroke*) -> int32 {
   var m: CanvasTransform = top(ctx)->m;
   var w: float32 = st->width;
@@ -185,14 +170,11 @@ fn outline(ctx: CanvasContext*, path: CanvasPath*, st: CanvasStroke*) -> int32 {
   var hair: bool = w == 0.0;
   var scale: float32 = canvas_t_max_scale(m);
   if (!(scale > 0.0) || !canvas_finite(scale)) { return CANVAS_OK; }
-  // hairlines: one device pixel wide, stroked in device space
   var src: CanvasTransform = canvas_identity();
   var tol: float32 = ctx->tol / scale;
   var dk: float32 = 1.0;
   if (hair) { src = m; tol = ctx->tol; w = 1.0; dk = canvas_t_mean_scale(m); }
   var dashed: bool = canvas_dash_ok(st->dashes, st->ndashes);
-  // dash lengths are measured along the polyline, which is a little shorter
-  // than the curve; a finer polyline keeps dash ends in place
   var ftol: float32 = tol;
   if (dashed) { ftol = tol * 0.1; }
   if (!canvas_flatten(path, src, ftol, &ctx->poly)) {
@@ -201,8 +183,6 @@ fn outline(ctx: CanvasContext*, path: CanvasPath*, st: CanvasStroke*) -> int32 {
   }
   var q: CanvasPoly* = &ctx->poly;
   if (dashed) {
-    // dashes need only be made near the clip box, in the space dashing
-    // happens in (user space, or device space for hairlines)
     var s: State* = top(ctx);
     var cull: CanvasRect = canvas_rect_empty();
     var mg: float32 = w * 0.5 * canvas_maxf(st->miter_limit, 1.5) + 2.0;
@@ -225,7 +205,7 @@ fn outline(ctx: CanvasContext*, path: CanvasPath*, st: CanvasStroke*) -> int32 {
     if (!use_cull) { cp = (CanvasRect*)0; }
     if (!canvas_dash_poly(&ctx->poly, st->dashes, st->ndashes, st->dash_offset, dk, cp, &ctx->poly2)) {
       if (ctx->poly2.failed) { return CANVAS_E_MEM; }
-      return CANVAS_E_LIMIT;    // more than a million dashes
+      return CANVAS_E_LIMIT;
     }
     q = &ctx->poly2;
   }
@@ -244,7 +224,6 @@ fn outline(ctx: CanvasContext*, path: CanvasPath*, st: CanvasStroke*) -> int32 {
   return CANVAS_OK;
 }
 
-/// Strokes a path.
 export fn canvas_stroke_path(ctx: CanvasContext*, path: CanvasPath*, st: CanvasStroke*, p: CanvasPaint*) -> int32 {
   if (ctx->pm == 0 || path == 0 || st == 0 || p == 0) { return CANVAS_E_ARG; }
   var rc: int32 = outline(ctx, path, st);
@@ -289,28 +268,24 @@ export fn canvas_stroke_to_path(path: CanvasPath*, st: CanvasStroke*, tol: float
   return rc;
 }
 
-/// Fills a rectangle.
 export fn canvas_fill_rect(ctx: CanvasContext*, x: float32, y: float32, w: float32, h: float32, p: CanvasPaint*) -> int32 {
   canvas_path_reset(&ctx->tmp);
   canvas_rect(&ctx->tmp, x, y, w, h);
   return canvas_fill_path(ctx, &ctx->tmp, p, CANVAS_NONZERO);
 }
 
-/// Strokes a rectangle.
 export fn canvas_stroke_rect(ctx: CanvasContext*, x: float32, y: float32, w: float32, h: float32, st: CanvasStroke*, p: CanvasPaint*) -> int32 {
   canvas_path_reset(&ctx->tmp);
   canvas_rect(&ctx->tmp, x, y, w, h);
   return canvas_stroke_path(ctx, &ctx->tmp, st, p);
 }
 
-/// Sets every pixel to c, ignoring transform and clip.
 export fn canvas_clear(ctx: CanvasContext*, c: CanvasColor) {
   canvas_pixmap_fill(ctx->pm, c);
 }
 
-/// Draws pixmap src with its top-left corner at (x, y) in user space.
-/// paint gives opacity, blend mode and anti-aliasing; its color is unused.
-/// Sampling is nearest when src lands on whole pixels, else bilinear.
+/// Draws src with its top-left corner at (x, y) in user space; p gives opacity and blend, its color is unused.
+/// Sampling is nearest on whole pixels, else bilinear.
 export fn canvas_draw_pixmap(ctx: CanvasContext*, src: CanvasPixmap*, x: float32, y: float32, p: CanvasPaint*) -> int32 {
   if (src == 0 || src->data == 0 || p == 0) { return CANVAS_E_ARG; }
   var pt: CanvasPattern;
@@ -331,7 +306,6 @@ export fn canvas_draw_pixmap(ctx: CanvasContext*, src: CanvasPixmap*, x: float32
   return canvas_fill_path(ctx, &ctx->tmp, &pp, CANVAS_NONZERO);
 }
 
-// Makes the top level own a mask it can write.
 fn own_mask(ctx: CanvasContext*) -> uint8* {
   var s: State* = top(ctx);
   var n: int64 = (int64)ctx->pm->width * (int64)ctx->pm->height;
@@ -339,7 +313,6 @@ fn own_mask(ctx: CanvasContext*) -> uint8* {
   return m;
 }
 
-/// Intersects the clip with a path (anti-aliased by the rule's coverage).
 export fn canvas_clip_path(ctx: CanvasContext*, path: CanvasPath*, rule: int32) -> int32 {
   if (ctx->pm == 0 || path == 0) { return CANVAS_E_ARG; }
   var s: State* = top(ctx);
@@ -347,7 +320,6 @@ export fn canvas_clip_path(ctx: CanvasContext*, path: CanvasPath*, rule: int32) 
   if (!ok && ctx->poly.failed) { return CANVAS_E_MEM; }
   var bx0: int32 = 0; var by0: int32 = 0; var bx1: int32 = 0; var by1: int32 = 0;
   if (!ok || !draw_box(ctx, &ctx->poly, &bx0, &by0, &bx1, &by1)) {
-    // nothing is left inside the clip
     s->x1 = s->x0;
     s->y1 = s->y0;
     return CANVAS_OK;
@@ -397,7 +369,6 @@ export fn canvas_clip_rect(ctx: CanvasContext*, x: float32, y: float32, w: float
   return canvas_clip_path(ctx, &ctx->tmp, CANVAS_NONZERO);
 }
 
-/// Removes the clip of the current level (saved levels keep theirs).
 export fn canvas_reset_clip(ctx: CanvasContext*) {
   var s: State* = top(ctx);
   if (s->mask_owned && s->mask != 0) { free(s->mask); }

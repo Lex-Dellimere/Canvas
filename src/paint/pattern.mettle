@@ -1,5 +1,4 @@
-// Image patterns: a pixmap used as paint, mapped by a transform, with a
-// spread mode on each axis and nearest or bilinear sampling.
+// Image patterns: a pixmap as paint with a spread mode per axis and nearest or bilinear sampling.
 
 import "../core/base";
 import "../core/pixmap";
@@ -17,7 +16,6 @@ export struct CanvasPattern {
   filter: int32;
 }
 
-/// A pattern of pm repeated in both directions, sampled bilinearly.
 export fn canvas_pattern(p: CanvasPattern*, pm: CanvasPixmap*) {
   p->pm = pm;
   p->m = canvas_identity();
@@ -26,7 +24,6 @@ export fn canvas_pattern(p: CanvasPattern*, pm: CanvasPixmap*) {
   p->filter = CANVAS_BILINEAR;
 }
 
-// An index in [0, n) for i under a spread mode, or -1 (DECAL outside).
 @inline export fn canvas_wrap_index(i: int32, n: int32, spread: int32) -> int32 {
   if (i >= 0 && i < n) { return i; }
   if (spread == CANVAS_REPEAT) {

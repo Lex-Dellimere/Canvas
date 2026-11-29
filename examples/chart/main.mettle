@@ -1,7 +1,4 @@
-// chart: a small line chart with a gradient area, dashed grid lines and
-// round markers, saved as chart.png.
-//
-//   mbuild run chart
+// chart: a line chart with a gradient area, dashed grid and round markers, saved as chart.png.
 
 import "std/io";
 import "canvas/image";
@@ -13,7 +10,6 @@ fn main() -> int32 {
   canvas_init(&ctx, &pm);
   canvas_clear(&ctx, canvas_hex(0xffffffff));
 
-  // grid
   var grid: CanvasStroke = canvas_stroke(1.0);
   var dash: float32[2] = [4.0, 4.0];
   grid.dashes = &dash[0];
@@ -27,7 +23,6 @@ fn main() -> int32 {
   }
   canvas_stroke_path(&ctx, &path, &grid, &gray);
 
-  // the data as a line
   var vals: float32[12] = [0.2, 0.35, 0.3, 0.55, 0.5, 0.7, 0.62, 0.8, 0.74, 0.9, 0.85, 0.95];
   canvas_path_reset(&path);
   for i in 0..12 {
@@ -35,7 +30,6 @@ fn main() -> int32 {
     var y: float32 = 320.0 - vals[i] * 280.0;
     if (i == 0) { canvas_move_to(&path, x, y); } else { canvas_line_to(&path, x, y); }
   }
-  // area under the line: the same points closed down to the axis
   var area: CanvasPath;
   canvas_path_append(&area, &path);
   canvas_line_to(&area, 40.0 + 11.0 * 52.7, 320.0);
@@ -54,7 +48,6 @@ fn main() -> int32 {
   var blue: CanvasPaint = canvas_paint_hex(0x3a7bd5ff);
   canvas_stroke_path(&ctx, &path, &line, &blue);
 
-  // points
   var dot: CanvasPath;
   for i in 0..12 {
     canvas_circle(&dot, 40.0 + (float32)i * 52.7, 320.0 - vals[i] * 280.0, 4.5);

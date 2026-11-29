@@ -1,8 +1,4 @@
-// The blitter: turns coverage spans from the rasteriser into pixels. For
-// each span it shades source colors (solid, gradient or pattern), then
-// blends them onto the pixmap through the coverage and clip mask:
-// result = lerp(dst, blend(src, dst), coverage), as Skia does. Source-over
-// runs in 8-bit integer math; other modes in floats.
+// The blitter: shades spans from the rasteriser and blends them through coverage and the clip mask.
 
 import "std/mem";
 import "../core/base";
@@ -32,9 +28,7 @@ export struct CanvasBlit {
   blend: int32;
   colors: uint32*;
   cap_colors: int64;
-  // linear: t = la * x + lb * y + lc
   la: float32; lb: float32; lc: float32;
-  // radial
   ra: float32; rcdx: float32; rcdy: float32; rdr: float32;
 }
 
@@ -122,7 +116,6 @@ export fn canvas_blit_setup(b: CanvasBlit*, pm: CanvasPixmap*, mask: uint8*, p: 
   return b->lut[i];
 }
 
-// Packed lane math: each of the 4 bytes of p times k / 255.
 @inline fn scale4(p: uint32, k: uint32) -> uint32 {
   var rb: uint32 = (p & 0x00ff00ff) * k + 0x00800080;
   rb = (((rb >> 8) & 0x00ff00ff) + rb) >> 8;
@@ -138,7 +131,6 @@ fn fetch(pm: CanvasPixmap*, x: int32, y: int32) -> uint32 {
 }
 
 @inline fn lerp8(a: uint32, b: uint32, w: uint32) -> uint32 {
-  // a + (b - a) * w / 256 per byte, w in 0..256
   var arb: uint32 = a & 0x00ff00ff;
   var aag: uint32 = (a >> 8) & 0x00ff00ff;
   var brb: uint32 = b & 0x00ff00ff;
@@ -186,7 +178,6 @@ fn sample(b: CanvasBlit*, gx: float32, gy: float32) -> uint32 {
   return lerp8(top, bot, fy);
 }
 
-// Shades n source colors for pixels x .. x + n - 1 of row y.
 fn shade(b: CanvasBlit*, x: int32, y: int32, n: int32) {
   var out: uint32* = b->colors;
   var px: float32 = (float32)x + 0.5;
@@ -232,9 +223,6 @@ fn shade(b: CanvasBlit*, x: int32, y: int32, n: int32) {
         var disc0: float32 = bb * bb - a * c;
         if (!(disc0 >= 0.0)) { guess = 0.0; }
         if (disc0 >= 0.0) {
-          // the larger root first: with a > 0 it is (bb + sq) / a
-          // the root changes little from pixel to pixel, so two Newton
-          // steps from the last one are enough; start fresh when far off
           var sq0: float32 = 0.0;
           var q0: float32 = 0.0;
           if (guess > 0.0) { q0 = disc0 / (guess * guess); }
@@ -297,7 +285,6 @@ fn shade(b: CanvasBlit*, x: int32, y: int32, n: int32) {
   f[3] = (float32)(p >> 24) * k;
 }
 
-/// The span sink given to the rasteriser.
 export fn canvas_blit_span(ctx: rawptr, y: int32, x: int32, n: int32, cov: uint8*) {
   var b: CanvasBlit* = (CanvasBlit*)ctx;
   var pm: CanvasPixmap* = b->pm;
@@ -310,13 +297,11 @@ export fn canvas_blit_span(ctx: rawptr, y: int32, x: int32, n: int32, cov: uint8
   var src: uint32 = b->solid;
   if (bgra) { src = canvas_swap_rb(src); }
   if (b->blend == CANVAS_SRC_OVER && solid && mrow == 0) {
-    // the common case: one color, no clip mask
     var sa0: uint32 = src >> 24;
     var i0: int32 = 0;
     while (i0 < n) {
       var c0: uint32 = (uint32)cov[i0];
       if (c0 == 255) {
-        // a run of full coverage
         var j0: int32 = i0;
         while (j0 < n && cov[j0] == 255) { j0 = j0 + 1; }
         if (sa0 == 255) {
@@ -383,8 +368,6 @@ export fn canvas_blit_span(ctx: rawptr, y: int32, x: int32, n: int32, cov: uint8
   }
 }
 
-/// A span sink that multiplies coverage into a clip mask (ctx is a
-/// CanvasMaskSink).
 export struct CanvasMaskSink { dst: uint8*; old: uint8*; stride: int64; }
 
 export fn canvas_mask_span(ctx: rawptr, y: int32, x: int32, n: int32, cov: uint8*) {

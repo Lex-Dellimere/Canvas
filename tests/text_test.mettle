@@ -1,7 +1,4 @@
-// Text: glyphs drawn by canvas match font's own rasteriser to within 32
-// levels (both use exact areas; curves are flattened differently), and
-// shaping (ligatures, kerning) reaches the page. Skipped when DejaVu Sans
-// is not installed.
+// Text: glyphs match font's rasteriser within 32 levels; skipped without DejaVu Sans.
 
 import "std/io";
 import "std/mem";
@@ -58,13 +55,11 @@ fn main() -> int32 {
     font_bitmap_free(&bmp);
   }
   println("worst glyph difference {worst}");
-  // "fi" is one ligature glyph in DejaVu Sans, so it is narrower than f + i
   var wfi: float32 = canvas_measure_text(&face, "fi", 40.0);
   var wf: float32 = canvas_measure_text(&face, "f", 40.0);
   var wi: float32 = canvas_measure_text(&face, "i", 40.0);
   t_ok("measure", wf > 0.0 && wi > 0.0);
   t_ok("ligature", wfi <= wf + wi + 0.01);
-  // kerning: "AV" is tighter than A + V
   t_ok("kerning", canvas_measure_text(&face, "AV", 40.0) < canvas_measure_text(&face, "A", 40.0) + canvas_measure_text(&face, "V", 40.0));
   var path: CanvasPath;
   var adv: float32 = canvas_text_path(&face, "Hello", 0.0, 0.0, 20.0, &path);

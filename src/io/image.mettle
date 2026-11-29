@@ -1,5 +1,4 @@
-// Pixmaps to and from image files, through Etch. Files hold straight
-// (not premultiplied) RGBA; pixmaps hold premultiplied pixels.
+// Pixmaps to and from image files through Etch; files hold straight alpha.
 
 import "etch/etch";
 import "../core/base";
@@ -14,8 +13,7 @@ fn etch_rc(rc: int32) -> int32 {
   return CANVAS_E_PARSE;
 }
 
-/// A new straight-alpha RGBA8 EtchImage of the pixmap (free it with
-/// etch_image_free).
+/// An EtchImage of the pixmap in straight-alpha RGBA8; free it with etch_image_free.
 export fn canvas_pixmap_to_image(pm: CanvasPixmap*, img: EtchImage*) -> int32 {
   if (pm == 0 || pm->data == 0) { return CANVAS_E_ARG; }
   var rc: int32 = etch_image_new(img, pm->width, pm->height, ETCH_RGBA8);
@@ -42,7 +40,6 @@ export fn canvas_pixmap_to_image(pm: CanvasPixmap*, img: EtchImage*) -> int32 {
   return CANVAS_OK;
 }
 
-/// A new pixmap from an Etch image of any format.
 export fn canvas_pixmap_from_image(img: EtchImage*, pm: CanvasPixmap*) -> int32 {
   if (img == 0 || img->data == 0) { return CANVAS_E_ARG; }
   var c: EtchImage;
@@ -66,8 +63,6 @@ export fn canvas_pixmap_from_image(img: EtchImage*, pm: CanvasPixmap*) -> int32 
   return CANVAS_OK;
 }
 
-/// Saves the pixmap; the format comes from the file name (.png, .qoi,
-/// .bmp, .tga, .jpg ...).
 export fn canvas_pixmap_save(pm: CanvasPixmap*, path: string) -> int32 {
   var img: EtchImage;
   var rc: int32 = canvas_pixmap_to_image(pm, &img);
@@ -87,7 +82,6 @@ export fn canvas_pixmap_encode_png(pm: CanvasPixmap*, buf: EtchBuf*) -> int32 {
   return rc;
 }
 
-/// Loads an image file into a new pixmap.
 export fn canvas_pixmap_load(pm: CanvasPixmap*, path: string) -> int32 {
   var img: EtchImage;
   var rc: int32 = etch_load(path, &img, (EtchOpts*)0);

@@ -1,6 +1,4 @@
-// Colors. CanvasColor is straight (not premultiplied) RGBA, each 0 to 1.
-// Inside the library a color is a premultiplied 32-bit value with red in
-// the low byte, so it reads R, G, B, A in memory.
+// Colors: CanvasColor is straight RGBA 0 to 1; packed colors are premultiplied with red in the low byte.
 
 import "base";
 
@@ -26,7 +24,6 @@ export fn canvas_rgba8(r: int32, g: int32, b: int32, a: int32) -> CanvasColor {
   return canvas_rgba((float32)r * k, (float32)g * k, (float32)b * k, (float32)a * k);
 }
 
-/// A color from 0xRRGGBBAA.
 export fn canvas_hex(v: uint32) -> CanvasColor {
   return canvas_rgba8((int32)((v >> 24) & 255), (int32)((v >> 16) & 255), (int32)((v >> 8) & 255), (int32)(v & 255));
 }
@@ -63,7 +60,6 @@ export fn canvas_pm_pack(r: float32, g: float32, b: float32, a: float32) -> uint
   return r8 | (g8 << 8) | (b8 << 16) | (a8 << 24);
 }
 
-/// Unpacks a premultiplied 32-bit value to a straight color.
 export fn canvas_color_unpack(p: uint32) -> CanvasColor {
   var c: CanvasColor;
   var a: uint32 = p >> 24;
@@ -76,7 +72,6 @@ export fn canvas_color_unpack(p: uint32) -> CanvasColor {
   return c;
 }
 
-/// Swaps the red and blue bytes (RGBA <-> BGRA).
 @inline export fn canvas_swap_rb(p: uint32) -> uint32 {
   return (p & 0xff00ff00) | ((p >> 16) & 255) | ((p & 255) << 16);
 }

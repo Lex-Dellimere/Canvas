@@ -1,9 +1,3 @@
-// mbuild.mettle: the project file for canvas. `mbuild help` lists its commands.
-//
-// Layout: src/canvas.mettle, src/text.mettle and src/image.mettle are the
-// entry points; modules sit in src/core, src/geom, src/raster, src/paint,
-// src/draw and src/io. Tests are tests/<name>_test.mettle, run with
-// `mbuild test` and `mbuild test -r`; examples are in examples/.
 import "mbuild/api";
 
 fn project() {
@@ -17,7 +11,6 @@ fn project() {
   mb_bin("text", "examples/text/main.mettle");
   mb_bin("showcase", "examples/showcase/main.mettle");
   mb_bin("bench", "bench/main.mettle");
-  // `mbuild -p safe test`: every memory access is bounds checked.
   mb_profile("safe");
   mb_inherits("release");
   mb_set("safe", "true");
@@ -28,10 +21,7 @@ fn deps() {
   mb_dep_path("font", "../font");
 }
 
-// fuzz: run the fuzz test in the safe profile, where every memory access
-// is bounds checked: N batches (default 10) of 40 rounds, each batch with
-// its own seed. (Safe-mode checks grow slow in long runs, so batches stay
-// short; `mbuild test` runs 40 rounds in debug or release.)
+// fuzz: N batches (default 10) of 40 rounds in the safe profile, one seed per batch.
 fn cmd_fuzz(a: MbArgs*) -> int32 {
   var n: int32 = 10;
   if (mb_nargs(a) > 0) {
@@ -48,13 +38,11 @@ fn cmd_fuzz(a: MbArgs*) -> int32 {
   return 0;
 }
 
-// refs: draw tests/data/scenes.txt with cairo into tests/data/ref (needs
-// pycairo, numpy and Pillow).
+// refs: remake tests/data/ref with cairo (needs pycairo, numpy and Pillow).
 fn cmd_refs(a: MbArgs*) -> int32 {
   return mb_sh("python3 tools/refs.py");
 }
 
-// bench: time canvas (release build), then cairo if pycairo is installed.
 fn cmd_bench(a: MbArgs*) -> int32 {
   var rc: int32 = mb_sh("\"$MBUILD_EXE\" run -r bench");
   if (rc != 0) { return rc; }

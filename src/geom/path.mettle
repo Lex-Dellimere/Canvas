@@ -1,16 +1,4 @@
-// CanvasPath: a list of contours made of lines, quadratic and cubic
-// Béziers. Arcs are turned into cubics as they are added.
-//
-//   var p: CanvasPath;                 // zeroed: empty
-//   canvas_move_to(&p, 10.0, 10.0);
-//   canvas_line_to(&p, 90.0, 10.0);
-//   canvas_quad_to(&p, 90.0, 90.0, 10.0, 90.0);
-//   canvas_close(&p);
-//   canvas_path_free(&p);
-//
-// Like the HTML canvas, a line or curve with no current point starts a
-// new contour at its first point, and anything after a close starts a new
-// contour where the closed one began.
+// CanvasPath: contours of lines, quadratic and cubic Béziers; arcs become cubics.
 
 import "std/mem";
 import "../core/base";
@@ -26,13 +14,13 @@ export struct CanvasPath {
   verbs: uint8*;
   nverbs: int64;
   cap_verbs: int64;
-  pts: float32*;      // x0, y0, x1, y1, ...; a move or line adds 1 point, a quad 2, a cubic 3
-  npts: int64;        // points (not floats)
+  pts: float32*;      // x0, y0, x1, y1, ...
+  npts: int64;        // points, not floats
   cap_pts: int64;
-  sx: float32; sy: float32;   // start of the current contour
-  cx: float32; cy: float32;   // current point
-  has_cur: bool;      // there is a current point
-  after_close: bool;  // the last verb was a close
+  sx: float32; sy: float32;
+  cx: float32; cy: float32;
+  has_cur: bool;
+  after_close: bool;
   failed: bool;       // an allocation failed; the path is incomplete
 }
 
@@ -44,7 +32,6 @@ export fn canvas_path_free(p: CanvasPath*) {
   memset(p, 0, sizeof(CanvasPath));
 }
 
-/// Empties the path but keeps its memory.
 export fn canvas_path_reset(p: CanvasPath*) {
   p->nverbs = 0;
   p->npts = 0;
@@ -53,7 +40,6 @@ export fn canvas_path_reset(p: CanvasPath*) {
   p->failed = false;
 }
 
-/// The number of verbs.
 export fn canvas_path_len(p: CanvasPath*) -> int64 { return p->nverbs; }
 
 fn grow(p: CanvasPath*, nv: int64, np: int64) -> bool {
@@ -85,10 +71,8 @@ fn put(p: CanvasPath*, x: float32, y: float32) {
   p->npts = p->npts + 1;
 }
 
-/// Starts a new contour at (x, y).
 export fn canvas_move_to(p: CanvasPath*, x: float32, y: float32) {
   if (p->nverbs > 0 && p->verbs[p->nverbs - 1] == CANVAS_MOVE) {
-    // two moves in a row: the second replaces the first
     p->pts[(p->npts - 1) * 2] = x;
     p->pts[(p->npts - 1) * 2 + 1] = y;
   } else {
@@ -102,8 +86,6 @@ export fn canvas_move_to(p: CanvasPath*, x: float32, y: float32) {
   p->after_close = false;
 }
 
-// Makes sure a contour is open before a segment; false when the segment
-// should become a move instead.
 fn need_contour(p: CanvasPath*, x: float32, y: float32) -> bool {
   if (!p->has_cur) { canvas_move_to(p, x, y); return false; }
   if (p->after_close) { canvas_move_to(p, p->sx, p->sy); }
@@ -119,7 +101,6 @@ export fn canvas_line_to(p: CanvasPath*, x: float32, y: float32) {
   p->cx = x; p->cy = y;
 }
 
-/// A quadratic Bézier with control point (x1, y1) ending at (x, y).
 export fn canvas_quad_to(p: CanvasPath*, x1: float32, y1: float32, x: float32, y: float32) {
   if (!need_contour(p, x1, y1)) { }
   if (!grow(p, 1, 2)) { return; }
@@ -130,7 +111,6 @@ export fn canvas_quad_to(p: CanvasPath*, x1: float32, y1: float32, x: float32, y
   p->cx = x; p->cy = y;
 }
 
-/// A cubic Bézier with control points (x1, y1), (x2, y2) ending at (x, y).
 export fn canvas_cubic_to(p: CanvasPath*, x1: float32, y1: float32, x2: float32, y2: float32, x: float32, y: float32) {
   if (!need_contour(p, x1, y1)) { }
   if (!grow(p, 1, 3)) { return; }
@@ -142,7 +122,6 @@ export fn canvas_cubic_to(p: CanvasPath*, x1: float32, y1: float32, x2: float32,
   p->cx = x; p->cy = y;
 }
 
-/// Closes the current contour with a line back to its start.
 export fn canvas_close(p: CanvasPath*) {
   if (!p->has_cur || p->after_close) { return; }
   if (p->nverbs == 0) { return; }
@@ -153,10 +132,6 @@ export fn canvas_close(p: CanvasPath*) {
   p->after_close = true;
 }
 
-// Cubics for an elliptical arc from angle a0 turning by da radians, on the
-// ellipse centered (cx, cy) with radii rx, ry rotated by phi. The current
-// point is taken to be the arc's start. Each piece spans at most 90 degrees,
-// with handles 4/3 tan(t/4) long (the standard circle approximation).
 fn arc_cubics(p: CanvasPath*, cx: float32, cy: float32, rx: float32, ry: float32, phi: float32, a0: float32, da: float32) {
   var n: int32 = canvas_ceil_i(canvas_absf(da) / (0.5 * CANVAS_PI) - 0.001);
   if (n < 1) { n = 1; }
@@ -172,7 +147,6 @@ fn arc_cubics(p: CanvasPath*, cx: float32, cy: float32, rx: float32, ry: float32
     var b: float32 = a0 + step * (float32)(i + 1);
     var cb: float32 = canvas_cos(b);
     var sb: float32 = canvas_sin(b);
-    // unit circle points
     var x1: float32 = ca - k * sa; var y1: float32 = sa + k * ca;
     var x2: float32 = cb + k * sb; var y2: float32 = sb - k * cb;
     var X1: float32 = cx + rx * cp * x1 - ry * sp * y1;
@@ -239,10 +213,8 @@ export fn canvas_svg_arc_to(p: CanvasPath*, rx_in: float32, ry_in: float32, xrot
   }
 }
 
-/// An elliptical arc like the HTML canvas ellipse(): center (cx, cy), radii
-/// rx, ry, rotated by rot radians, from angle a0 to a1 (radians), turning
-/// counterclockwise on screen when ccw is true. A line joins the current
-/// point to the arc's start.
+/// An ellipse arc like the HTML canvas ellipse(), angles in radians, counterclockwise on screen when ccw.
+/// A line joins the current point to the arc's start.
 export fn canvas_ellipse_arc(p: CanvasPath*, cx: float32, cy: float32, rx: float32, ry: float32, rot: float32, a0: float32, a1: float32, ccw: bool) {
   if (rx < 0.0 || ry < 0.0) { return; }
   if (!canvas_finite(a0) || !canvas_finite(a1) || !canvas_finite(rx) || !canvas_finite(ry)) { return; }
@@ -269,7 +241,6 @@ export fn canvas_ellipse_arc(p: CanvasPath*, cx: float32, cy: float32, rx: float
   arc_cubics(p, cx, cy, rx, ry, rot, a0, da);
 }
 
-/// A circular arc like the HTML canvas arc().
 export fn canvas_arc(p: CanvasPath*, cx: float32, cy: float32, r: float32, a0: float32, a1: float32, ccw: bool) {
   canvas_ellipse_arc(p, cx, cy, r, r, 0.0, a0, a1, ccw);
 }
@@ -293,8 +264,8 @@ export fn canvas_arc_to(p: CanvasPath*, x1: float32, y1: float32, x2: float32, y
   }
   ax = ax / la; ay = ay / la; bx = bx / lb; by = by / lb;
   var cth: float32 = ax * bx + ay * by;
-  var th: float32 = canvas_acos(cth);          // angle between the legs
-  var d: float32 = r / canvas_tan(th * 0.5);   // tangent points from the corner
+  var th: float32 = canvas_acos(cth);
+  var d: float32 = r / canvas_tan(th * 0.5);
   var t1x: float32 = x1 + ax * d; var t1y: float32 = y1 + ay * d;
   var t2x: float32 = x1 + bx * d; var t2y: float32 = y1 + by * d;
   var mx: float32 = ax + bx; var my: float32 = ay + by;
@@ -360,7 +331,6 @@ export fn canvas_round_rect(p: CanvasPath*, x: float32, y: float32, w: float32, 
   canvas_close(p);
 }
 
-/// Bounds of every point, control points included. False for an empty path.
 export fn canvas_path_bounds(p: CanvasPath*, out: CanvasRect*) -> bool {
   *out = canvas_rect_empty();
   if (p->npts == 0) { return false; }
@@ -368,7 +338,6 @@ export fn canvas_path_bounds(p: CanvasPath*, out: CanvasRect*) -> bool {
   return true;
 }
 
-/// Maps every point by m.
 export fn canvas_path_transform(p: CanvasPath*, m: CanvasTransform) {
   for i in 0..p->npts {
     var q: CanvasPoint = canvas_t_point(m, p->pts[i * 2], p->pts[i * 2 + 1]);
@@ -380,7 +349,6 @@ export fn canvas_path_transform(p: CanvasPath*, m: CanvasTransform) {
   p->sx = s.x; p->sy = s.y; p->cx = c.x; p->cy = c.y;
 }
 
-/// Appends every contour of src to dst.
 export fn canvas_path_append(dst: CanvasPath*, src: CanvasPath*) {
   var k: int64 = 0;
   for i in 0..src->nverbs {

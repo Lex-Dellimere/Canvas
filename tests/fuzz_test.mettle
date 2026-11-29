@@ -1,9 +1,4 @@
-// Fuzzing: random and broken SVG path data, and random drawing (paths with
-// huge, tiny and non-finite numbers, any transform, stroke, dash, paint,
-// blend mode and clip) on random pixmaps. Nothing may crash, and every
-// pixel must stay a valid premultiplied color. Arguments: rounds (default
-// 40), seed (default 12345), and anything third prints each round.
-// `mbuild fuzz` runs batches in the safe profile.
+// Fuzzing: args are rounds (default 40), seed (default 12345) and any third to print each round.
 
 import "std/io";
 import "std/bench";
@@ -16,7 +11,6 @@ var g_verbose: bool = false;
 
 fn rnd(n: int32) -> int32 { return (int32)(t_rand() % (uint64)n); }
 
-// A coordinate: mostly ordinary, sometimes extreme or not a number.
 fn coord(size: float32) -> float32 {
   var k: int32 = rnd(40);
   if (k == 0) { var z: float32 = 0.0; return z / z; }

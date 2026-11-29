@@ -1,10 +1,4 @@
-// CanvasPixmap: a buffer of premultiplied 8-bit RGBA (or BGRA) pixels.
-// Rows run top to bottom; pixel (x, y) is at data + y * stride + x * 4.
-//
-//   var pm: CanvasPixmap;
-//   canvas_pixmap_new(&pm, 640, 480);     // transparent black
-//   ...
-//   canvas_pixmap_free(&pm);
+// CanvasPixmap: premultiplied 8-bit RGBA or BGRA pixels, rows top to bottom.
 
 import "std/mem";
 import "base";
@@ -22,7 +16,6 @@ export struct CanvasPixmap {
   owned: bool;       // true when canvas_pixmap_free frees data
 }
 
-/// A new pixmap of transparent pixels.
 export fn canvas_pixmap_new(pm: CanvasPixmap*, w: int32, h: int32) -> int32 {
   if (pm == 0) { return CANVAS_E_ARG; }
   memset(pm, 0, sizeof(CanvasPixmap));
@@ -66,7 +59,6 @@ export fn canvas_pixmap_free(pm: CanvasPixmap*) {
   memset(pm, 0, sizeof(CanvasPixmap));
 }
 
-/// The address of row y.
 @inline export fn canvas_pixmap_row(pm: CanvasPixmap*, y: int32) -> uint32* {
   return (uint32*)(pm->data + (int64)y * pm->stride);
 }
@@ -81,7 +73,6 @@ export fn canvas_pixmap_get(pm: CanvasPixmap*, x: int32, y: int32) -> uint32 {
   return p;
 }
 
-/// Sets a premultiplied pixel (red in the low byte).
 export fn canvas_pixmap_set(pm: CanvasPixmap*, x: int32, y: int32, p: uint32) {
   if (pm == 0 || pm->data == 0) { return; }
   if (x < 0 || y < 0 || x >= pm->width || y >= pm->height) { return; }
@@ -90,12 +81,10 @@ export fn canvas_pixmap_set(pm: CanvasPixmap*, x: int32, y: int32, p: uint32) {
   canvas_pixmap_row(pm, y)[x] = v;
 }
 
-/// The straight color of the pixel at (x, y).
 export fn canvas_pixmap_color(pm: CanvasPixmap*, x: int32, y: int32) -> CanvasColor {
   return canvas_color_unpack(canvas_pixmap_get(pm, x, y));
 }
 
-/// Fills every pixel with one color.
 export fn canvas_pixmap_fill(pm: CanvasPixmap*, c: CanvasColor) {
   if (pm == 0 || pm->data == 0) { return; }
   var p: uint32 = canvas_color_pack(c, 1.0);
