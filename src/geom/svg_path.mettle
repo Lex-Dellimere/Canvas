@@ -1,9 +1,13 @@
-// SVG path data to a CanvasPath per SVG 2 section 9.3.9; an error keeps the segments before it.
+// SVG path data to a CanvasPath per SVG 2 section 9.3.9. an error keeps the segments before it
 
 import "../core/base";
 import "path";
 
-struct Rd { p: uint8*; n: int64; i: int64; }
+struct Rd {
+  p: uint8*;
+  n: int64;
+  i: int64;
+}
 
 @inline fn is_ws(c: uint8) -> bool { return c == 32 || c == 9 || c == 10 || c == 13 || c == 12; }
 
@@ -13,7 +17,10 @@ fn skip_ws(r: Rd*) {
 
 fn skip_sep(r: Rd*) {
   skip_ws(r);
-  if (r->i < r->n && r->p[r->i] == 44) { r->i = r->i + 1; skip_ws(r); }
+  if (r->i < r->n && r->p[r->i] == 44) {
+    r->i = r->i + 1;
+    skip_ws(r);
+  }
 }
 
 fn pow10(e: int32) -> float64 {
@@ -34,12 +41,18 @@ fn pow10(e: int32) -> float64 {
 fn number(r: Rd*, out: float32*) -> bool {
   var i: int64 = r->i;
   var neg: bool = false;
-  if (i < r->n && (r->p[i] == 43 || r->p[i] == 45)) { neg = r->p[i] == 45; i = i + 1; }
+  if (i < r->n && (r->p[i] == 43 || r->p[i] == 45)) {
+    neg = r->p[i] == 45;
+    i = i + 1;
+  }
   var mant: float64 = 0.0;
   var digits: int32 = 0;
   var scale: int32 = 0;
   while (i < r->n && r->p[i] >= 48 && r->p[i] <= 57) {
-    if (digits < 18) { mant = mant * 10.0 + (float64)(r->p[i] - 48); digits = digits + 1; }
+    if (digits < 18) {
+      mant = mant * 10.0 + (float64)(r->p[i] - 48);
+      digits = digits + 1;
+    }
     else { scale = scale + 1; }
     i = i + 1;
   }
@@ -48,7 +61,11 @@ fn number(r: Rd*, out: float32*) -> bool {
   if (i < r->n && r->p[i] == 46) {
     var j: int64 = i + 1;
     while (j < r->n && r->p[j] >= 48 && r->p[j] <= 57) {
-      if (digits < 18) { mant = mant * 10.0 + (float64)(r->p[j] - 48); digits = digits + 1; scale = scale - 1; }
+      if (digits < 18) {
+        mant = mant * 10.0 + (float64)(r->p[j] - 48);
+        digits = digits + 1;
+        scale = scale - 1;
+      }
       j = j + 1;
       had_frac = true;
     }
@@ -58,7 +75,10 @@ fn number(r: Rd*, out: float32*) -> bool {
   if (i < r->n && (r->p[i] == 101 || r->p[i] == 69)) {
     var j2: int64 = i + 1;
     var eneg: bool = false;
-    if (j2 < r->n && (r->p[j2] == 43 || r->p[j2] == 45)) { eneg = r->p[j2] == 45; j2 = j2 + 1; }
+    if (j2 < r->n && (r->p[j2] == 43 || r->p[j2] == 45)) {
+      eneg = r->p[j2] == 45;
+      j2 = j2 + 1;
+    }
     if (j2 < r->n && r->p[j2] >= 48 && r->p[j2] <= 57) {
       var e: int32 = 0;
       while (j2 < r->n && r->p[j2] >= 48 && r->p[j2] <= 57) {
@@ -103,15 +123,20 @@ fn nums(r: Rd*, v: float32*, k: int32) -> bool {
          c == 84 || c == 116 || c == 65 || c == 97;
 }
 
-/// Parses SVG path data from n bytes at s, appending to p.
+/// parses SVG path data from n bytes at s, appending to p
 export fn canvas_svg_path_bytes(s: uint8*, n: int64, p: CanvasPath*) -> int32 {
   var r: Rd;
-  r.p = s; r.n = n; r.i = 0;
+  r.p = s;
+  r.n = n;
+  r.i = 0;
   if (s == 0) { r.n = 0; }
   var cmd: uint8 = 0;
-  var cx: float32 = 0.0; var cy: float32 = 0.0;
-  var sx: float32 = 0.0; var sy: float32 = 0.0;
-  var lcx: float32 = 0.0; var lcy: float32 = 0.0;
+  var cx: float32 = 0.0;
+  var cy: float32 = 0.0;
+  var sx: float32 = 0.0;
+  var sy: float32 = 0.0;
+  var lcx: float32 = 0.0;
+  var lcy: float32 = 0.0;
   var last: uint8 = 0;
   var first: bool = true;
   var v: float32[7];
@@ -130,24 +155,36 @@ export fn canvas_svg_path_bytes(s: uint8*, n: int64, p: CanvasPath*) -> int32 {
     var rel: bool = cmd >= 97;
     var up: uint8 = cmd;
     if (rel) { up = (uint8)(cmd - 32); }
-    var ox: float32 = 0.0; var oy: float32 = 0.0;
-    if (rel) { ox = cx; oy = cy; }
+    var ox: float32 = 0.0;
+    var oy: float32 = 0.0;
+    if (rel) {
+      ox = cx;
+      oy = cy;
+    }
     if (up == 90) {
       canvas_close(p);
-      cx = sx; cy = sy;
+      cx = sx;
+      cy = sy;
       last = up;
       skip_ws(&r);
       continue;
     }
     if (up == 77) {
       if (!nums(&r, &v[0], 2)) { return CANVAS_E_PARSE; }
-      cx = v[0] + ox; cy = v[1] + oy;
+      cx = v[0] + ox;
+      cy = v[1] + oy;
       canvas_move_to(p, cx, cy);
-      sx = cx; sy = cy;
-      if (rel) { cmd = 108; } else { cmd = 76; }
+      sx = cx;
+      sy = cy;
+      if (rel) {
+        cmd = 108;
+      } else {
+        cmd = 76;
+      }
     } else if (up == 76) {
       if (!nums(&r, &v[0], 2)) { return CANVAS_E_PARSE; }
-      cx = v[0] + ox; cy = v[1] + oy;
+      cx = v[0] + ox;
+      cy = v[1] + oy;
       canvas_line_to(p, cx, cy);
     } else if (up == 72) {
       if (!nums(&r, &v[0], 1)) { return CANVAS_E_PARSE; }
@@ -160,27 +197,43 @@ export fn canvas_svg_path_bytes(s: uint8*, n: int64, p: CanvasPath*) -> int32 {
     } else if (up == 67) {
       if (!nums(&r, &v[0], 6)) { return CANVAS_E_PARSE; }
       canvas_cubic_to(p, v[0] + ox, v[1] + oy, v[2] + ox, v[3] + oy, v[4] + ox, v[5] + oy);
-      lcx = v[2] + ox; lcy = v[3] + oy;
-      cx = v[4] + ox; cy = v[5] + oy;
+      lcx = v[2] + ox;
+      lcy = v[3] + oy;
+      cx = v[4] + ox;
+      cy = v[5] + oy;
     } else if (up == 83) {
       if (!nums(&r, &v[0], 4)) { return CANVAS_E_PARSE; }
-      var k1x: float32 = cx; var k1y: float32 = cy;
-      if (last == 67 || last == 83) { k1x = 2.0 * cx - lcx; k1y = 2.0 * cy - lcy; }
+      var k1x: float32 = cx;
+      var k1y: float32 = cy;
+      if (last == 67 || last == 83) {
+        k1x = 2.0 * cx - lcx;
+        k1y = 2.0 * cy - lcy;
+      }
       canvas_cubic_to(p, k1x, k1y, v[0] + ox, v[1] + oy, v[2] + ox, v[3] + oy);
-      lcx = v[0] + ox; lcy = v[1] + oy;
-      cx = v[2] + ox; cy = v[3] + oy;
+      lcx = v[0] + ox;
+      lcy = v[1] + oy;
+      cx = v[2] + ox;
+      cy = v[3] + oy;
     } else if (up == 81) {
       if (!nums(&r, &v[0], 4)) { return CANVAS_E_PARSE; }
       canvas_quad_to(p, v[0] + ox, v[1] + oy, v[2] + ox, v[3] + oy);
-      lcx = v[0] + ox; lcy = v[1] + oy;
-      cx = v[2] + ox; cy = v[3] + oy;
+      lcx = v[0] + ox;
+      lcy = v[1] + oy;
+      cx = v[2] + ox;
+      cy = v[3] + oy;
     } else if (up == 84) {
       if (!nums(&r, &v[0], 2)) { return CANVAS_E_PARSE; }
-      var qx: float32 = cx; var qy: float32 = cy;
-      if (last == 81 || last == 84) { qx = 2.0 * cx - lcx; qy = 2.0 * cy - lcy; }
+      var qx: float32 = cx;
+      var qy: float32 = cy;
+      if (last == 81 || last == 84) {
+        qx = 2.0 * cx - lcx;
+        qy = 2.0 * cy - lcy;
+      }
       canvas_quad_to(p, qx, qy, v[0] + ox, v[1] + oy);
-      lcx = qx; lcy = qy;
-      cx = v[0] + ox; cy = v[1] + oy;
+      lcx = qx;
+      lcy = qy;
+      cx = v[0] + ox;
+      cy = v[1] + oy;
     } else if (up == 65) {
       if (!nums(&r, &v[0], 3)) { return CANVAS_E_PARSE; }
       var large: bool = false;
@@ -192,7 +245,8 @@ export fn canvas_svg_path_bytes(s: uint8*, n: int64, p: CanvasPath*) -> int32 {
       skip_sep(&r);
       if (!nums(&r, &v[3], 2)) { return CANVAS_E_PARSE; }
       canvas_svg_arc_to(p, v[0], v[1], v[2], large, sweep, v[3] + ox, v[4] + oy);
-      cx = v[3] + ox; cy = v[4] + oy;
+      cx = v[3] + ox;
+      cy = v[4] + oy;
     }
     last = up;
     skip_sep(&r);

@@ -21,7 +21,7 @@ fn deps() {
   mb_dep_path("font", "../font");
 }
 
-// fuzz: N batches (default 10) of 40 rounds in the safe profile, one seed per batch.
+// fuzz: N batches (default 10) of 40 rounds in the safe profile, one seed per batch
 fn cmd_fuzz(a: MbArgs*) -> int32 {
   var n: int32 = 10;
   if (mb_nargs(a) > 0) {
@@ -38,7 +38,7 @@ fn cmd_fuzz(a: MbArgs*) -> int32 {
   return 0;
 }
 
-// refs: remake tests/data/ref with cairo (needs pycairo, numpy and Pillow).
+// refs: remake tests/data/ref with cairo (needs pycairo, numpy and Pillow)
 fn cmd_refs(a: MbArgs*) -> int32 {
   return mb_sh("python3 tools/refs.py");
 }

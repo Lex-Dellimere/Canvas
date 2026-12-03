@@ -1,4 +1,4 @@
-// text: a line of text filled with a gradient and outlined, saved as text.png.
+// text: a line of text filled with a gradient and outlined, saved as text.png
 
 import "std/io";
 import "std/mem";
@@ -7,12 +7,21 @@ import "canvas/text";
 import "canvas/image";
 
 fn main(argc: int32, argv: cstring*) -> int32 {
-  if (argc < 2) { println("usage: text FONT.ttf [TEXT]"); return 2; }
+  if (argc < 2) {
+    println("usage: text FONT.ttf [TEXT]");
+    return 2;
+  }
   var file: EtchBuf;
   memset(&file, 0, sizeof(EtchBuf));
-  if (etch_file_read(cv.str_from_cstr(argv[1]), &file) != ETCH_OK) { println("cannot read the font"); return 1; }
+  if (etch_file_read(cv.str_from_cstr(argv[1]), &file) != ETCH_OK) {
+    println("cannot read the font");
+    return 1;
+  }
   var face: FontFace;
-  if (font_init(&face, file.data, file.len, 0) != FONT_OK) { println("not a font"); return 1; }
+  if (font_init(&face, file.data, file.len, 0) != FONT_OK) {
+    println("not a font");
+    return 1;
+  }
   var text: string = "Hello, canvas!";
   if (argc > 2) { text = cv.str_from_cstr(argv[2]); }
   var size: float32 = 64.0;

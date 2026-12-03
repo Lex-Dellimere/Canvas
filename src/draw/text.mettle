@@ -1,4 +1,4 @@
-// Text: shapes a string with font and fills or strokes the glyph outlines.
+// text: shapes a string with font and fills or strokes the glyph outlines
 
 import "std/mem";
 import "font/font";
@@ -9,7 +9,15 @@ import "../raster/coverage";
 import "../paint/paint";
 import "context";
 
-fn glyph_into(face: FontFace*, g: int32, ox: float32, oy: float32, k: float32, fp: FontPath*, out: CanvasPath*) {
+fn glyph_into(
+  face: FontFace*,
+  g: int32,
+  ox: float32,
+  oy: float32,
+  k: float32,
+  fp: FontPath*,
+  out: CanvasPath*
+) {
   fp->cmds.len = 0;
   fp->pts.len = 0;
   fp->open = false;
@@ -25,11 +33,24 @@ fn glyph_into(face: FontFace*, g: int32, ox: float32, oy: float32, k: float32, f
       canvas_line_to(out, ox + pts[j] * k, oy - pts[j + 1] * k);
       j = j + 2;
     } else if (c == FONT_QUAD) {
-      canvas_quad_to(out, ox + pts[j] * k, oy - pts[j + 1] * k, ox + pts[j + 2] * k, oy - pts[j + 3] * k);
+      canvas_quad_to(
+        out,
+        ox + pts[j] * k,
+        oy - pts[j + 1] * k,
+        ox + pts[j + 2] * k,
+        oy - pts[j + 3] * k
+      );
       j = j + 4;
     } else if (c == FONT_CUBIC) {
-      canvas_cubic_to(out, ox + pts[j] * k, oy - pts[j + 1] * k, ox + pts[j + 2] * k, oy - pts[j + 3] * k,
-                      ox + pts[j + 4] * k, oy - pts[j + 5] * k);
+      canvas_cubic_to(
+        out,
+        ox + pts[j] * k,
+        oy - pts[j + 1] * k,
+        ox + pts[j + 2] * k,
+        oy - pts[j + 3] * k,
+        ox + pts[j + 4] * k,
+        oy - pts[j + 5] * k
+      );
       j = j + 6;
     } else {
       canvas_close(out);
@@ -37,9 +58,16 @@ fn glyph_into(face: FontFace*, g: int32, ox: float32, oy: float32, k: float32, f
   }
 }
 
-/// Appends the outlines of text (UTF-8) to out, baseline starting at
-/// (x, y), size pixels per em. Returns the advance width in user units.
-export fn canvas_text_path(face: FontFace*, text: string, x: float32, y: float32, size: float32, out: CanvasPath*) -> float32 {
+/// appends the outlines of text (UTF-8) to out, baseline starting at
+/// (x, y), size pixels per em. returns the advance width in user units
+export fn canvas_text_path(
+  face: FontFace*,
+  text: string,
+  x: float32,
+  y: float32,
+  size: float32,
+  out: CanvasPath*
+) -> float32 {
   if (face == 0 || out == 0 || !(size > 0.0)) { return 0.0; }
   var buf: FontBuffer;
   memset(&buf, 0, sizeof(FontBuffer));
@@ -79,7 +107,15 @@ export fn canvas_measure_text(face: FontFace*, text: string, size: float32) -> f
   return w;
 }
 
-export fn canvas_fill_text(ctx: CanvasContext*, face: FontFace*, text: string, x: float32, y: float32, size: float32, p: CanvasPaint*) -> int32 {
+export fn canvas_fill_text(
+  ctx: CanvasContext*,
+  face: FontFace*,
+  text: string,
+  x: float32,
+  y: float32,
+  size: float32,
+  p: CanvasPaint*
+) -> int32 {
   if (face == 0 || p == 0) { return CANVAS_E_ARG; }
   var path: CanvasPath;
   memset(&path, 0, sizeof(CanvasPath));
@@ -90,7 +126,16 @@ export fn canvas_fill_text(ctx: CanvasContext*, face: FontFace*, text: string, x
   return rc;
 }
 
-export fn canvas_stroke_text(ctx: CanvasContext*, face: FontFace*, text: string, x: float32, y: float32, size: float32, st: CanvasStroke*, p: CanvasPaint*) -> int32 {
+export fn canvas_stroke_text(
+  ctx: CanvasContext*,
+  face: FontFace*,
+  text: string,
+  x: float32,
+  y: float32,
+  size: float32,
+  st: CanvasStroke*,
+  p: CanvasPaint*
+) -> int32 {
   if (face == 0 || p == 0 || st == 0) { return CANVAS_E_ARG; }
   var path: CanvasPath;
   memset(&path, 0, sizeof(CanvasPath));

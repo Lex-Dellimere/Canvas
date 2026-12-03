@@ -1,4 +1,4 @@
-// Image patterns: a pixmap as paint with a spread mode per axis and nearest or bilinear sampling.
+// image patterns: a pixmap as paint with a spread mode per axis and nearest or bilinear sampling
 
 import "../core/base";
 import "../core/pixmap";
@@ -9,7 +9,7 @@ export const CANVAS_NEAREST: int32 = 0;
 export const CANVAS_BILINEAR: int32 = 1;
 
 export struct CanvasPattern {
-  pm: CanvasPixmap*;      // borrowed; must outlive drawing with it
+  pm: CanvasPixmap*;      // borrowed, must outlive drawing with it
   m: CanvasTransform;     // pattern space (pixels of pm) to user space
   spread_x: int32;
   spread_y: int32;

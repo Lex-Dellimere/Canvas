@@ -1,4 +1,4 @@
-// Blend modes from W3C Compositing and Blending Level 1, on premultiplied floats.
+// blend modes from W3C Compositing and Blending Level 1, on premultiplied floats
 
 import "../core/base";
 
@@ -64,7 +64,7 @@ export fn canvas_blend_name(mode: int32) -> string {
   return "";
 }
 
-/// The blend mode with a CSS name, or -1.
+/// the blend mode with a CSS name, or -1
 export fn canvas_blend_by_name(name: string) -> int32 {
   for i in 0..CANVAS_BLEND_COUNT {
     if (canvas_blend_name(i) == name) { return i; }
@@ -105,22 +105,38 @@ fn sep(mode: int32, cb: float32, cs: float32) -> float32 {
   return cs;
 }
 
-@inline fn lum(r: float32, g: float32, b: float32) -> float32 { return 0.3 * r + 0.59 * g + 0.11 * b; }
+@inline fn lum(r: float32, g: float32, b: float32) -> float32 {
+  return 0.3 * r + 0.59 * g + 0.11 * b;
+}
 
-// ClipColor and SetLum from the spec, in place on c[0..3].
+// the spec's ClipColor and SetLum, in place on c[0..3]
 fn set_lum(c: float32*, l: float32) {
   var d: float32 = l - lum(c[0], c[1], c[2]);
-  c[0] = c[0] + d; c[1] = c[1] + d; c[2] = c[2] + d;
+  c[0] = c[0] + d;
+  c[1] = c[1] + d;
+  c[2] = c[2] + d;
   var ll: float32 = lum(c[0], c[1], c[2]);
   var n: float32 = canvas_minf(c[0], canvas_minf(c[1], c[2]));
   var x: float32 = canvas_maxf(c[0], canvas_maxf(c[1], c[2]));
   if (n < 0.0) {
     var k: float32 = ll - n;
-    for i in 0..3 { if (k > 0.0) { c[i] = ll + (c[i] - ll) * ll / k; } else { c[i] = ll; } }
+    for i in 0..3 {
+      if (k > 0.0) {
+        c[i] = ll + (c[i] - ll) * ll / k;
+      } else {
+        c[i] = ll;
+      }
+    }
   }
   if (x > 1.0) {
     var k2: float32 = x - ll;
-    for i in 0..3 { if (k2 > 0.0) { c[i] = ll + (c[i] - ll) * (1.0 - ll) / k2; } else { c[i] = ll; } }
+    for i in 0..3 {
+      if (k2 > 0.0) {
+        c[i] = ll + (c[i] - ll) * (1.0 - ll) / k2;
+      } else {
+        c[i] = ll;
+      }
+    }
   }
 }
 
@@ -128,36 +144,58 @@ fn set_lum(c: float32*, l: float32) {
   return canvas_maxf(r, canvas_maxf(g, b)) - canvas_minf(r, canvas_minf(g, b));
 }
 
-// SetSat from the spec, in place.
+// the spec's SetSat, in place
 fn set_sat(c: float32*, s: float32) {
   var mx: float32 = canvas_maxf(c[0], canvas_maxf(c[1], c[2]));
   var mn: float32 = canvas_minf(c[0], canvas_minf(c[1], c[2]));
   var range: float32 = mx - mn;
   for i in 0..3 {
-    if (range > 0.0) { c[i] = (c[i] - mn) * s / range; } else { c[i] = 0.0; }
+    if (range > 0.0) {
+      c[i] = (c[i] - mn) * s / range;
+    } else {
+      c[i] = 0.0;
+    }
   }
 }
 
-/// Blends premultiplied source s onto destination d with mode, into o.
-/// Each is 4 floats r, g, b, a.
+/// blends premultiplied source s onto destination d with mode, into o.
+/// each is 4 floats r, g, b, a
 export fn canvas_blend_px(mode: int32, s: float32*, d: float32*, o: float32*) {
   var sa: float32 = s[3];
   var da: float32 = d[3];
   if (mode <= CANVAS_PLUS) {
     var fa: float32 = 0.0;
     var fb: float32 = 0.0;
-    if (mode == CANVAS_SRC_OVER) { fa = 1.0; fb = 1.0 - sa; }
+    if (mode == CANVAS_SRC_OVER) {
+      fa = 1.0;
+      fb = 1.0 - sa;
+    }
     else if (mode == CANVAS_SRC) { fa = 1.0; }
     else if (mode == CANVAS_DST) { fb = 1.0; }
-    else if (mode == CANVAS_DST_OVER) { fa = 1.0 - da; fb = 1.0; }
+    else if (mode == CANVAS_DST_OVER) {
+      fa = 1.0 - da;
+      fb = 1.0;
+    }
     else if (mode == CANVAS_SRC_IN) { fa = da; }
     else if (mode == CANVAS_DST_IN) { fb = sa; }
     else if (mode == CANVAS_SRC_OUT) { fa = 1.0 - da; }
     else if (mode == CANVAS_DST_OUT) { fb = 1.0 - sa; }
-    else if (mode == CANVAS_SRC_ATOP) { fa = da; fb = 1.0 - sa; }
-    else if (mode == CANVAS_DST_ATOP) { fa = 1.0 - da; fb = sa; }
-    else if (mode == CANVAS_XOR) { fa = 1.0 - da; fb = 1.0 - sa; }
-    else if (mode == CANVAS_PLUS) { fa = 1.0; fb = 1.0; }
+    else if (mode == CANVAS_SRC_ATOP) {
+      fa = da;
+      fb = 1.0 - sa;
+    }
+    else if (mode == CANVAS_DST_ATOP) {
+      fa = 1.0 - da;
+      fb = sa;
+    }
+    else if (mode == CANVAS_XOR) {
+      fa = 1.0 - da;
+      fb = 1.0 - sa;
+    }
+    else if (mode == CANVAS_PLUS) {
+      fa = 1.0;
+      fb = 1.0;
+    }
     for i in 0..4 { o[i] = canvas_minf(s[i] * fa + d[i] * fb, 1.0); }
     return;
   }
@@ -165,7 +203,8 @@ export fn canvas_blend_px(mode: int32, s: float32*, d: float32*, o: float32*) {
   var cs: float32[3];
   var cb: float32[3];
   for i in 0..3 {
-    cs[i] = 0.0; cb[i] = 0.0;
+    cs[i] = 0.0;
+    cb[i] = 0.0;
     if (sa > 0.0) { cs[i] = canvas_minf(s[i] / sa, 1.0); }
     if (da > 0.0) { cb[i] = canvas_minf(d[i] / da, 1.0); }
   }
@@ -174,18 +213,26 @@ export fn canvas_blend_px(mode: int32, s: float32*, d: float32*, o: float32*) {
     for i in 0..3 { bl[i] = sep(mode, cb[i], cs[i]); }
   } else {
     if (mode == CANVAS_HUE) {
-      bl[0] = cs[0]; bl[1] = cs[1]; bl[2] = cs[2];
+      bl[0] = cs[0];
+      bl[1] = cs[1];
+      bl[2] = cs[2];
       set_sat(&bl[0], sat(cb[0], cb[1], cb[2]));
       set_lum(&bl[0], lum(cb[0], cb[1], cb[2]));
     } else if (mode == CANVAS_SATURATION) {
-      bl[0] = cb[0]; bl[1] = cb[1]; bl[2] = cb[2];
+      bl[0] = cb[0];
+      bl[1] = cb[1];
+      bl[2] = cb[2];
       set_sat(&bl[0], sat(cs[0], cs[1], cs[2]));
       set_lum(&bl[0], lum(cb[0], cb[1], cb[2]));
     } else if (mode == CANVAS_COLOR) {
-      bl[0] = cs[0]; bl[1] = cs[1]; bl[2] = cs[2];
+      bl[0] = cs[0];
+      bl[1] = cs[1];
+      bl[2] = cs[2];
       set_lum(&bl[0], lum(cb[0], cb[1], cb[2]));
     } else {
-      bl[0] = cb[0]; bl[1] = cb[1]; bl[2] = cb[2];
+      bl[0] = cb[0];
+      bl[1] = cb[1];
+      bl[2] = cb[2];
       set_lum(&bl[0], lum(cs[0], cs[1], cs[2]));
     }
   }

@@ -1,4 +1,4 @@
-// canvas/text and canvas/image in one program.
+// canvas/text and canvas/image in one program
 import "std/io";
 import "canvas/text";
 import "canvas/image";

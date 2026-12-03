@@ -1,10 +1,16 @@
-// Colors: CanvasColor is straight RGBA 0 to 1; packed colors are premultiplied with red in the low byte.
+// colors: CanvasColor is straight RGBA 0 to 1. packed colors are premultiplied
+// with red in the low byte
 
 import "base";
 
-export struct CanvasColor { r: float32; g: float32; b: float32; a: float32; }
+export struct CanvasColor {
+  r: float32;
+  g: float32;
+  b: float32;
+  a: float32;
+}
 
-/// A color from floats 0 to 1 (clamped).
+/// a color from floats 0 to 1 (clamped)
 export fn canvas_rgba(r: float32, g: float32, b: float32, a: float32) -> CanvasColor {
   var c: CanvasColor;
   c.r = canvas_clampf(r, 0.0, 1.0);
@@ -18,14 +24,19 @@ export fn canvas_rgba(r: float32, g: float32, b: float32, a: float32) -> CanvasC
   return c;
 }
 
-/// A color from bytes 0 to 255.
+/// a color from bytes 0 to 255
 export fn canvas_rgba8(r: int32, g: int32, b: int32, a: int32) -> CanvasColor {
   var k: float32 = 1.0 / 255.0;
   return canvas_rgba((float32)r * k, (float32)g * k, (float32)b * k, (float32)a * k);
 }
 
 export fn canvas_hex(v: uint32) -> CanvasColor {
-  return canvas_rgba8((int32)((v >> 24) & 255), (int32)((v >> 16) & 255), (int32)((v >> 8) & 255), (int32)(v & 255));
+  return canvas_rgba8(
+    (int32)((v >> 24) & 255),
+    (int32)((v >> 16) & 255),
+    (int32)((v >> 8) & 255),
+    (int32)(v & 255)
+  );
 }
 
 @inline fn to8(v: float32) -> uint32 {
@@ -35,7 +46,7 @@ export fn canvas_hex(v: uint32) -> CanvasColor {
   return (uint32)x;
 }
 
-/// Packs a straight color, scaled by opacity, as premultiplied 32-bit.
+/// packs a straight color, scaled by opacity, as premultiplied 32-bit
 export fn canvas_color_pack(c: CanvasColor, opacity: float32) -> uint32 {
   var a: float32 = canvas_clampf(c.a * opacity, 0.0, 1.0);
   var a8: uint32 = to8(a);
@@ -48,7 +59,7 @@ export fn canvas_color_pack(c: CanvasColor, opacity: float32) -> uint32 {
   return r8 | (g8 << 8) | (b8 << 16) | (a8 << 24);
 }
 
-/// Packs premultiplied floats 0 to 1 (clamped, color kept <= alpha).
+/// packs premultiplied floats 0 to 1 (clamped, color kept <= alpha)
 export fn canvas_pm_pack(r: float32, g: float32, b: float32, a: float32) -> uint32 {
   var a8: uint32 = to8(a);
   var r8: uint32 = to8(r);

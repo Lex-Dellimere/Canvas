@@ -1,4 +1,4 @@
-// Draws tests/data/scenes.txt and compares with cairo's rendering in tests/data/ref.
+// draws tests/data/scenes.txt and compares with cairo's rendering in tests/data/ref
 
 import "std/io";
 import "std/mem";
@@ -194,7 +194,7 @@ fn main() -> int32 {
   var rc: int32 = etch_file_read("tests/data/scenes.txt", &file);
   t_eq("read scenes.txt", (int64)rc, 0);
   if (rc != 0) { return t_done("ref"); }
-  var sc: Scene*  = (Scene*)calloc(1, sizeof(Scene));
+  var sc: Scene* = (Scene*)calloc(1, sizeof(Scene));
   var in_scene: bool = false;
   var count: int32 = 0;
   var i: int64 = 0;
@@ -202,7 +202,9 @@ fn main() -> int32 {
     var s: int64 = i;
     while (i < file.len && file.data[i] != 10) { i = i + 1; }
     var l: TLine;
-    l.p = file.data + s; l.n = i - s; l.i = 0;
+    l.p = file.data + s;
+    l.n = i - s;
+    l.i = 0;
     i = i + 1;
     if (l.n == 0 || l.p[0] == 35) { continue; }
     var save: int64 = l.i;

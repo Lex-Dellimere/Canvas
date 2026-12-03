@@ -1,4 +1,4 @@
-// showcase: most of canvas in one picture, saved as showcase.png.
+// showcase: most of canvas in one picture, saved as showcase.png
 
 import "std/io";
 import "canvas/image";

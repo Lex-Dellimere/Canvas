@@ -1,4 +1,5 @@
-// The fill rasteriser: exact-area anti-aliasing by signed-area accumulation; rows with overlap are redone in 4 sub-rows.
+// the fill rasteriser: exact-area anti-aliasing by signed-area accumulation.
+// rows with overlap are redone in 4 sub-rows
 
 import "std/mem";
 import "../core/base";
@@ -11,7 +12,13 @@ const BAND: int32 = 16;
 const SUB: int32 = 4;
 const BIG: float32 = 4000000.0;
 
-export struct CanvasEdge { x0: float32; y0: float32; x1: float32; y1: float32; top: float32; }
+export struct CanvasEdge {
+  x0: float32;
+  y0: float32;
+  x1: float32;
+  y1: float32;
+  top: float32;
+}
 
 export struct CanvasRaster {
   edges: CanvasEdge*;
@@ -58,17 +65,30 @@ fn add_edge(r: CanvasRaster*, x0: float32, y0: float32, x1: float32, y1: float32
     var c: int64 = r->cap_edges * 2;
     if (c < 64) { c = 64; }
     var p: CanvasEdge* = (CanvasEdge*)realloc(r->edges, c * sizeof(CanvasEdge));
-    if (p == 0) { r->failed = true; return; }
+    if (p == 0) {
+      r->failed = true;
+      return;
+    }
     r->edges = p;
     r->cap_edges = c;
   }
   var e: CanvasEdge* = r->edges + r->nedges;
-  e->x0 = x0; e->y0 = y0; e->x1 = x1; e->y1 = y1;
+  e->x0 = x0;
+  e->y0 = y0;
+  e->x1 = x1;
+  e->y1 = y1;
   e->top = canvas_minf(y0, y1);
   r->nedges = r->nedges + 1;
 }
 
-export fn canvas_raster_edges(r: CanvasRaster*, q: CanvasPoly*, bx0: int32, by0: int32, bx1: int32, by1: int32) {
+export fn canvas_raster_edges(
+  r: CanvasRaster*,
+  q: CanvasPoly*,
+  bx0: int32,
+  by0: int32,
+  bx1: int32,
+  by1: int32
+) {
   r->nedges = 0;
   r->failed = false;
   var fx1: float32 = (float32)bx1;
@@ -86,7 +106,9 @@ export fn canvas_raster_edges(r: CanvasRaster*, q: CanvasPoly*, bx0: int32, by0:
       var bx: float32 = clampc(base[j * 2]);
       var by: float32 = clampc(base[j * 2 + 1]);
       if (ay == by) { continue; }
-      if (!canvas_finite(ax) || !canvas_finite(ay) || !canvas_finite(bx) || !canvas_finite(by)) { continue; }
+      if (!canvas_finite(ax) || !canvas_finite(ay) || !canvas_finite(bx) || !canvas_finite(by)) {
+        continue;
+      }
       if (ay <= fy0 && by <= fy0) { continue; }
       if (ay >= fy1 && by >= fy1) { continue; }
       // wholly right of the box: it cannot change any pixel in the box
@@ -114,7 +136,10 @@ fn sift(e: CanvasEdge*, start: int64, n: int64) {
 fn sort_edges(e: CanvasEdge*, n: int64) {
   if (n < 2) { return; }
   var i: int64 = n / 2 - 1;
-  while (i >= 0) { sift(e, i, n); i = i - 1; }
+  while (i >= 0) {
+    sift(e, i, n);
+    i = i - 1;
+  }
   var end: int64 = n - 1;
   while (end > 0) {
     var t: CanvasEdge = e[0];
@@ -125,20 +150,42 @@ fn sort_edges(e: CanvasEdge*, n: int64) {
   }
 }
 
-struct Band { acc: float32*; stride: int32; w: int32; h: int32; rmin: int32*; rmax: int32*; }
+struct Band {
+  acc: float32*;
+  stride: int32;
+  w: int32;
+  h: int32;
+  rmin: int32*;
+  rmax: int32*;
+}
 
 fn acc_piece(b: Band*, x0: float32, y0: float32, x1: float32, y1: float32) {
   if (y0 == y1) { return; }
   var dir: float32 = 1.0;
-  var ax: float32 = x0; var ay: float32 = y0; var bx: float32 = x1; var by: float32 = y1;
-  if (y0 > y1) { dir = -1.0; ax = x1; ay = y1; bx = x0; by = y0; }
+  var ax: float32 = x0;
+  var ay: float32 = y0;
+  var bx: float32 = x1;
+  var by: float32 = y1;
+  if (y0 > y1) {
+    dir = -1.0;
+    ax = x1;
+    ay = y1;
+    bx = x0;
+    by = y0;
+  }
   var maxx: float32 = (float32)b->w;
-  if (ax < 0.0) { ax = 0.0; } if (bx < 0.0) { bx = 0.0; }
-  if (ax > maxx) { ax = maxx; } if (bx > maxx) { bx = maxx; }
+  if (ax < 0.0) { ax = 0.0; }
+  if (bx < 0.0) { bx = 0.0; }
+  if (ax > maxx) { ax = maxx; }
+  if (bx > maxx) { bx = maxx; }
   var dxdy: float32 = (bx - ax) / (by - ay);
   var x: float32 = ax;
   var ystart: int32 = 0;
-  if (ay < 0.0) { x = x - ay * dxdy; } else { ystart = canvas_floor_i(ay); }
+  if (ay < 0.0) {
+    x = x - ay * dxdy;
+  } else {
+    ystart = canvas_floor_i(ay);
+  }
   var yend: int32 = canvas_ceil_i(by);
   if (yend > b->h) { yend = b->h; }
   var stride: int32 = b->stride;
@@ -147,15 +194,21 @@ fn acc_piece(b: Band*, x0: float32, y0: float32, x1: float32, y1: float32) {
   while (y < yend) {
     var ls: int64 = (int64)y * (int64)stride;
     var fy: float32 = (float32)y;
-    var top: float32 = fy; if (ay > top) { top = ay; }
-    var bot: float32 = fy + 1.0; if (by < bot) { bot = by; }
+    var top: float32 = fy;
+    if (ay > top) { top = ay; }
+    var bot: float32 = fy + 1.0;
+    if (by < bot) { bot = by; }
     var dy: float32 = bot - top;
     var xnext: float32 = x + dxdy * dy;
     if (xnext < 0.0) { xnext = 0.0; }
     if (xnext > maxx) { xnext = maxx; }
     var d: float32 = dy * dir;
-    var xa: float32 = x; var xb: float32 = xnext;
-    if (xa > xb) { xa = xnext; xb = x; }
+    var xa: float32 = x;
+    var xb: float32 = xnext;
+    if (xa > xb) {
+      xa = xnext;
+      xb = x;
+    }
     var xaf: float32 = (float32)canvas_floor_i(xa);
     var xai: int32 = (int32)xaf;
     var xbi: int32 = canvas_ceil_i(xb);
@@ -180,7 +233,10 @@ fn acc_piece(b: Band*, x0: float32, y0: float32, x1: float32, y1: float32) {
         acc[ls + (int64)xai + 1] += d * (a1 - a0);
         var xi: int32 = xai + 2;
         var ds: float32 = d * s;
-        while (xi < xbi - 1) { acc[ls + (int64)xi] += ds; xi = xi + 1; }
+        while (xi < xbi - 1) {
+          acc[ls + (int64)xi] += ds;
+          xi = xi + 1;
+        }
         var a2: float32 = a1 + (float32)(xbi - xai - 3) * s;
         acc[ls + (int64)xbi - 1] += d * (1.0 - a2 - am);
       }
@@ -193,8 +249,8 @@ fn acc_piece(b: Band*, x0: float32, y0: float32, x1: float32, y1: float32) {
   }
 }
 
-// A line in band-local coordinates. A line that leaves the band sideways is
-// split where it crosses x = 0 and x = w, so clamping each piece is exact.
+// a line in band-local coordinates. a line that leaves the band sideways is
+// split where it crosses x = 0 and x = w, so clamping each piece is exact
 fn acc_line(b: Band*, x0: float32, y0: float32, x1: float32, y1: float32) {
   if (y0 == y1) { return; }
   var maxx: float32 = (float32)b->w;
@@ -203,22 +259,33 @@ fn acc_line(b: Band*, x0: float32, y0: float32, x1: float32, y1: float32) {
     return;
   }
   var dx: float32 = x1 - x0;
-  var ta: float32 = 2.0; var xa: float32 = 0.0;
-  var tb: float32 = 2.0; var xb: float32 = maxx;
+  var ta: float32 = 2.0;
+  var xa: float32 = 0.0;
+  var tb: float32 = 2.0;
+  var xb: float32 = maxx;
   if ((x0 < 0.0 && x1 > 0.0) || (x0 > 0.0 && x1 < 0.0)) { ta = (0.0 - x0) / dx; }
   if ((x0 < maxx && x1 > maxx) || (x0 > maxx && x1 < maxx)) { tb = (maxx - x0) / dx; }
-  if (tb < ta) { var tt: float32 = ta; ta = tb; tb = tt; xa = maxx; xb = 0.0; }
+  if (tb < ta) {
+    var tt: float32 = ta;
+    ta = tb;
+    tb = tt;
+    xa = maxx;
+    xb = 0.0;
+  }
   var dy: float32 = y1 - y0;
-  var px: float32 = x0; var py: float32 = y0;
+  var px: float32 = x0;
+  var py: float32 = y0;
   if (ta < 1.0) {
     var qy: float32 = y0 + ta * dy;
     acc_piece(b, px, py, xa, qy);
-    px = xa; py = qy;
+    px = xa;
+    py = qy;
   }
   if (tb < 1.0) {
     var ry: float32 = y0 + tb * dy;
     acc_piece(b, px, py, xb, ry);
-    px = xb; py = ry;
+    px = xb;
+    py = ry;
   }
   acc_piece(b, px, py, x1, y1);
 }
@@ -233,7 +300,18 @@ fn acc_line(b: Band*, x0: float32, y0: float32, x1: float32, y1: float32) {
   return v;
 }
 
-fn redo_row(r: CanvasRaster*, nact: int64, bx0: int32, y: int32, w: int32, rule: int32, aa: bool, out: uint8*, lo: int32*, hi: int32*) -> bool {
+fn redo_row(
+  r: CanvasRaster*,
+  nact: int64,
+  bx0: int32,
+  y: int32,
+  w: int32,
+  rule: int32,
+  aa: bool,
+  out: uint8*,
+  lo: int32*,
+  hi: int32*
+) -> bool {
   var b: Band;
   b.acc = r->acc2;
   b.stride = w + 2;
@@ -241,7 +319,10 @@ fn redo_row(r: CanvasRaster*, nact: int64, bx0: int32, y: int32, w: int32, rule:
   b.h = SUB;
   b.rmin = r->rmin2;
   b.rmax = r->rmax2;
-  for i in 0..SUB { b.rmin[i] = w + 2; b.rmax[i] = -1; }
+  for i in 0..SUB {
+    b.rmin[i] = w + 2;
+    b.rmax[i] = -1;
+  }
   var fx0: float32 = (float32)bx0;
   var fy: float32 = (float32)y;
   var k: float32 = (float32)SUB;
@@ -274,11 +355,17 @@ fn redo_row(r: CanvasRaster*, nact: int64, bx0: int32, y: int32, w: int32, rule:
       x = x + 1;
     }
     x = canvas_maxi(end + 1, l);
-    while (x <= h) { a[x] = 0.0; x = x + 1; }
+    while (x <= h) {
+      a[x] = 0.0;
+      x = x + 1;
+    }
     var v: float32 = rule_cov(s, rule) * inv;
     if (v > 0.0 && end < w - 1) {
       var x3: int32 = end + 1;
-      while (x3 < w) { fc[x3] = fc[x3] + v; x3 = x3 + 1; }
+      while (x3 < w) {
+        fc[x3] = fc[x3] + v;
+        x3 = x3 + 1;
+      }
       full = w - 1;
     }
   }
@@ -291,9 +378,15 @@ fn redo_row(r: CanvasRaster*, nact: int64, bx0: int32, y: int32, w: int32, rule:
     fc[x2] = 0.0;
     if (v > 1.0) { v = 1.0; }
     var c: int32 = (int32)(v * 255.0 + 0.5);
-    if (!aa) { c = 0; if (v >= 0.5) { c = 255; } }
+    if (!aa) {
+      c = 0;
+      if (v >= 0.5) { c = 255; }
+    }
     out[x2] = (uint8)c;
-    if (c != 0) { if (first < 0) { first = x2; } last = x2; }
+    if (c != 0) {
+      if (first < 0) { first = x2; }
+      last = x2;
+    }
     x2 = x2 + 1;
   }
   if (first < 0) { return false; }
@@ -307,7 +400,10 @@ fn ensure(r: CanvasRaster*, w: int32) -> bool {
   if (need > r->cap_acc) {
     if (r->acc != 0) { free(r->acc); }
     r->acc = (float32*)calloc(need, 4);
-    if (r->acc == 0) { r->cap_acc = 0; return false; }
+    if (r->acc == 0) {
+      r->cap_acc = 0;
+      return false;
+    }
     r->cap_acc = need;
   }
   if (r->rmin == 0) {
@@ -322,7 +418,10 @@ fn ensure(r: CanvasRaster*, w: int32) -> bool {
     r->cov = (uint8*)malloc(((int64)w + 2) * 2);
     r->acc2 = (float32*)calloc((int64)(w + 2) * (int64)SUB, 4);
     r->fcov = (float32*)calloc((int64)w + 2, 4);
-    if (r->cov == 0 || r->acc2 == 0 || r->fcov == 0) { r->cap_cov = 0; return false; }
+    if (r->cov == 0 || r->acc2 == 0 || r->fcov == 0) {
+      r->cap_cov = 0;
+      return false;
+    }
     r->cap_cov = (int64)w + 2;
   }
   if (r->rmin2 == 0) {
@@ -333,13 +432,24 @@ fn ensure(r: CanvasRaster*, w: int32) -> bool {
   if (r->nedges > r->cap_active) {
     if (r->active != 0) { free(r->active); }
     r->active = (int64*)malloc(r->nedges * 8);
-    if (r->active == 0) { r->cap_active = 0; return false; }
+    if (r->active == 0) {
+      r->cap_active = 0;
+      return false;
+    }
     r->cap_active = r->nedges;
   }
   return true;
 }
 
-struct Pend { y: int32; first: int32; last: int32; over: bool; need: bool; live: bool; cov: uint8*; }
+struct Pend {
+  y: int32;
+  first: int32;
+  last: int32;
+  over: bool;
+  need: bool;
+  live: bool;
+  cov: uint8*;
+}
 
 fn flush(r: CanvasRaster*, pd: Pend*, nact: int64, bx0: int32, w: int32, rule: int32, aa: bool,
          sink: fn(rawptr, int32, int32, int32, uint8*) -> void, ctx: rawptr) {
@@ -353,10 +463,19 @@ fn flush(r: CanvasRaster*, pd: Pend*, nact: int64, bx0: int32, w: int32, rule: i
   if (first >= 0) { sink(ctx, pd->y, bx0 + first, last - first + 1, pd->cov + first); }
 }
 
-/// Fills the edges in the box [bx0, bx1) x [by0, by1), calling sink(ctx, y, x, n, cov) per row with n coverage bytes.
-/// aa false gives hard edges (covered at least half).
-export fn canvas_raster_fill(r: CanvasRaster*, bx0: int32, by0: int32, bx1: int32, by1: int32, rule: int32, aa: bool,
-                             sink: fn(rawptr, int32, int32, int32, uint8*) -> void, ctx: rawptr) -> bool {
+/// fills the edges in the box [bx0, bx1) x [by0, by1), calling sink(ctx, y, x, n, cov) per row
+/// with n coverage bytes. aa false gives hard edges (covered at least half)
+export fn canvas_raster_fill(
+  r: CanvasRaster*,
+  bx0: int32,
+  by0: int32,
+  bx1: int32,
+  by1: int32,
+  rule: int32,
+  aa: bool,
+  sink: fn(rawptr, int32, int32, int32, uint8*) -> void,
+  ctx: rawptr
+) -> bool {
   if (r->failed) { return false; }
   if (bx1 <= bx0 || by1 <= by0 || r->nedges == 0) { return true; }
   var w: int32 = bx1 - bx0;
@@ -401,12 +520,18 @@ export fn canvas_raster_fill(r: CanvasRaster*, bx0: int32, by0: int32, bx1: int3
       var t: int32 = canvas_floor_i(r->edges[next].top);
       if (t > y1) {
         var skip: int32 = by0 + ((t - by0) / BAND) * BAND;
-        if (skip > y0) { y0 = skip; continue; }
+        if (skip > y0) {
+          y0 = skip;
+          continue;
+        }
       }
       y0 = y1;
       continue;
     }
-    for i in 0..b.h { b.rmin[i] = w + 2; b.rmax[i] = -1; }
+    for i in 0..b.h {
+      b.rmin[i] = w + 2;
+      b.rmax[i] = -1;
+    }
     for i in 0..nact {
       var e2: CanvasEdge* = r->edges + r->active[i];
       if (e2->y0 <= fy0 && e2->y1 <= fy0) { continue; }
@@ -446,13 +571,22 @@ export fn canvas_raster_fill(r: CanvasRaster*, bx0: int32, by0: int32, bx1: int3
             if (v > 1.0) { v = 2.0 - v; }
           } else if (v > 1.0) { v = 1.0; }
           c = (int32)(v * 255.0 + 0.5);
-          if (!aa) { c = 0; if (v >= 0.5) { c = 255; } }
+          if (!aa) {
+            c = 0;
+            if (v >= 0.5) { c = 255; }
+          }
           cov[x] = (uint8)c;
-          if (c != 0) { if (first < 0) { first = x; } last = x; }
+          if (c != 0) {
+            if (first < 0) { first = x; }
+            last = x;
+          }
           x = x + 1;
         }
         x = canvas_maxi(end + 1, lo);
-        while (x <= hi) { a[x] = 0.0; x = x + 1; }
+        while (x <= hi) {
+          a[x] = 0.0;
+          x = x + 1;
+        }
         if (end < w - 1 && c != 0) {
           memset(cov + end + 1, c, (int64)(w - 1 - end));
           if (first < 0) { first = end + 1; }

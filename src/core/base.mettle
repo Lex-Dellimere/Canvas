@@ -1,4 +1,4 @@
-// Status codes and small math helpers.
+// status codes and small math helpers
 
 import "std/math" as m;
 
@@ -74,13 +74,13 @@ export const CANVAS_TAU: float32 = 6.28318530717959;
   return d == 0.0;
 }
 
-/// x / 255 rounded, exact for 0 <= x <= 255 * 255.
+/// x / 255 rounded, exact for 0 <= x <= 255 * 255
 @inline export fn canvas_div255(x: uint32) -> uint32 {
   return ((x + 128) * 257) >> 16;
 }
 
-/// Fast square root for per-pixel work: a bit trick and two Newton steps
-/// (relative error under 1e-6). Returns 0 for x <= 0.
+/// fast square root for per-pixel work: a bit trick and two Newton steps
+/// (relative error under 1e-6). returns 0 for x <= 0
 @inline export fn canvas_fsqrt(x: float32) -> float32 {
   if (x <= 0.0) { return 0.0; }
   var v: float32 = x;
@@ -114,8 +114,8 @@ export fn canvas_atan2(y: float32, x: float32) -> float32 {
   return (float32)m.atan2((float64)y, (float64)x);
 }
 
-/// Fast atan2 for per-pixel work, as a fraction of a turn in [0, 1).
-/// The 7th-order polynomial from Skia's raster pipeline (xy_to_unit_angle).
+/// fast atan2 for per-pixel work, as a fraction of a turn in [0, 1).
+/// the 7th-order polynomial from Skia's raster pipeline (xy_to_unit_angle)
 export fn canvas_turns(y: float32, x: float32) -> float32 {
   var ax: float32 = canvas_absf(x);
   var ay: float32 = canvas_absf(y);
@@ -123,7 +123,11 @@ export fn canvas_turns(y: float32, x: float32) -> float32 {
   if (mx == 0.0) { return 0.0; }
   var r: float32 = canvas_minf(ax, ay) / mx;
   var s: float32 = r * r;
-  var t: float32 = r * (0.15912117063999176 + s * (-0.05185396969318390 + s * (0.02476101927459240 + s * -0.0070547382347285748)));
+  var t: float32 = r * (
+    0.15912117063999176 + s * (
+      -0.05185396969318390 + s * (0.02476101927459240 + s * -0.0070547382347285748)
+    )
+  );
   if (ay > ax) { t = 0.25 - t; }
   if (x < 0.0) { t = 0.5 - t; }
   if (y < 0.0) { t = 1.0 - t; }

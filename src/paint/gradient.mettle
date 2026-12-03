@@ -1,4 +1,4 @@
-// Gradients: linear, radial (two-point conical) and sweep, looked up in a 1024-entry color table.
+// gradients: linear, radial (two-point conical) and sweep, looked up in a 1024-entry color table
 
 import "std/mem";
 import "../core/base";
@@ -16,12 +16,19 @@ export const CANVAS_DECAL: int32 = 3;  // patterns only: transparent outside
 
 export const CANVAS_LUT_SIZE: int32 = 1024;
 
-export struct CanvasStop { offset: float32; color: CanvasColor; }
+export struct CanvasStop {
+  offset: float32;
+  color: CanvasColor;
+}
 
 export struct CanvasGradient {
   kind: int32;
-  x0: float32; y0: float32; r0: float32;
-  x1: float32; y1: float32; r1: float32;
+  x0: float32;
+  y0: float32;
+  r0: float32;
+  x1: float32;
+  y1: float32;
+  r1: float32;
   angle: float32;                          // sweep: start angle in radians
   stops: CanvasStop*;
   nstops: int32;
@@ -40,26 +47,49 @@ fn init(g: CanvasGradient*, kind: int32) {
   g->spread = CANVAS_PAD;
 }
 
-export fn canvas_linear_gradient(g: CanvasGradient*, x0: float32, y0: float32, x1: float32, y1: float32) {
+export fn canvas_linear_gradient(
+  g: CanvasGradient*,
+  x0: float32,
+  y0: float32,
+  x1: float32,
+  y1: float32
+) {
   init(g, CANVAS_LINEAR);
-  g->x0 = x0; g->y0 = y0; g->x1 = x1; g->y1 = y1;
+  g->x0 = x0;
+  g->y0 = y0;
+  g->x1 = x1;
+  g->y1 = y1;
 }
 
-export fn canvas_radial_gradient(g: CanvasGradient*, x0: float32, y0: float32, r0: float32, x1: float32, y1: float32, r1: float32) {
+export fn canvas_radial_gradient(
+  g: CanvasGradient*,
+  x0: float32,
+  y0: float32,
+  r0: float32,
+  x1: float32,
+  y1: float32,
+  r1: float32
+) {
   init(g, CANVAS_RADIAL);
-  g->x0 = x0; g->y0 = y0; g->r0 = canvas_maxf(r0, 0.0);
-  g->x1 = x1; g->y1 = y1; g->r1 = canvas_maxf(r1, 0.0);
+  g->x0 = x0;
+  g->y0 = y0;
+  g->r0 = canvas_maxf(r0, 0.0);
+  g->x1 = x1;
+  g->y1 = y1;
+  g->r1 = canvas_maxf(r1, 0.0);
 }
 
-/// A sweep (conic) gradient around (cx, cy), starting at angle radians
-/// and turning clockwise on screen, like the HTML canvas createConicGradient.
+/// a sweep (conic) gradient around (cx, cy), starting at angle radians
+/// and turning clockwise on screen, like the HTML canvas createConicGradient
 export fn canvas_sweep_gradient(g: CanvasGradient*, cx: float32, cy: float32, angle: float32) {
   init(g, CANVAS_SWEEP);
-  g->x0 = cx; g->y0 = cy; g->angle = angle;
+  g->x0 = cx;
+  g->y0 = cy;
+  g->angle = angle;
 }
 
-/// Adds a color stop. Offsets are clamped to [0, 1] and never go below
-/// the previous stop's offset.
+/// adds a color stop. offsets are clamped to [0, 1] and never go below
+/// the previous stop's offset
 export fn canvas_gradient_add_stop(g: CanvasGradient*, offset: float32, c: CanvasColor) -> int32 {
   if (g->nstops >= g->cap_stops) {
     var nc: int32 = g->cap_stops * 2;
@@ -79,7 +109,7 @@ export fn canvas_gradient_add_stop(g: CanvasGradient*, offset: float32, c: Canva
   return CANVAS_OK;
 }
 
-/// Sets the spread mode (CANVAS_PAD, CANVAS_REPEAT or CANVAS_REFLECT).
+/// sets the spread mode (CANVAS_PAD, CANVAS_REPEAT or CANVAS_REFLECT)
 export fn canvas_gradient_spread(g: CanvasGradient*, spread: int32) {
   g->spread = spread;
 }
@@ -98,7 +128,7 @@ export fn canvas_gradient_free(g: CanvasGradient*) {
   g->lut_ok = false;
 }
 
-/// The color table for opacity, built when needed. 0 when out of memory.
+/// the color table for opacity, built when needed. 0 when out of memory
 export fn canvas_gradient_lut(g: CanvasGradient*, opacity: float32) -> uint32* {
   if (g->lut_ok && g->lut_opacity == opacity && g->lut != 0) { return g->lut; }
   if (g->lut == 0) {
@@ -109,13 +139,22 @@ export fn canvas_gradient_lut(g: CanvasGradient*, opacity: float32) -> uint32* {
   var k: int32 = 0;
   for i in 0..CANVAS_LUT_SIZE {
     var t: float32 = (float32)i / (float32)(CANVAS_LUT_SIZE - 1);
-    var r: float32 = 0.0; var gg: float32 = 0.0; var b: float32 = 0.0; var a: float32 = 0.0;
+    var r: float32 = 0.0;
+    var gg: float32 = 0.0;
+    var b: float32 = 0.0;
+    var a: float32 = 0.0;
     if (n == 1 || (n > 1 && t <= g->stops[0].offset)) {
       var c: CanvasColor = g->stops[0].color;
-      a = c.a * opacity; r = c.r * a; gg = c.g * a; b = c.b * a;
+      a = c.a * opacity;
+      r = c.r * a;
+      gg = c.g * a;
+      b = c.b * a;
     } else if (n > 1 && t >= g->stops[n - 1].offset) {
       var c2: CanvasColor = g->stops[n - 1].color;
-      a = c2.a * opacity; r = c2.r * a; gg = c2.g * a; b = c2.b * a;
+      a = c2.a * opacity;
+      r = c2.r * a;
+      gg = c2.g * a;
+      b = c2.b * a;
     } else if (n > 1) {
       while (k < n - 2 && t > g->stops[k + 1].offset) { k = k + 1; }
       var s0: CanvasStop = g->stops[k];
@@ -137,7 +176,7 @@ export fn canvas_gradient_lut(g: CanvasGradient*, opacity: float32) -> uint32* {
   return g->lut;
 }
 
-/// Maps a gradient position t through a spread mode into [0, 1].
+/// maps a gradient position t through a spread mode into [0, 1]
 @inline export fn canvas_spread_t(t: float32, spread: int32) -> float32 {
   if (spread == CANVAS_REPEAT) {
     var f: float32 = t - (float32)canvas_floor_i(t);

@@ -1,4 +1,5 @@
-// svg: draws SVG path data into a PNG; args are path, out file, size, fill, stroke (RRGGBBAA hex, or "-" for none).
+// svg: draws SVG path data into a PNG. args are path, out file, size, fill, stroke
+// (RRGGBBAA hex, or "-" for none)
 
 import "std/io";
 import "std/conv" as cv;
@@ -39,7 +40,10 @@ fn main(argc: int32, argv: cstring*) -> int32 {
   var rc: int32 = canvas_svg_path(d, &path);
   if (rc != CANVAS_OK) { println("path data: {canvas_error_text(rc)} (drawing what came before)"); }
   var b: CanvasRect;
-  if (!canvas_path_bounds(&path, &b)) { println("empty path"); return 1; }
+  if (!canvas_path_bounds(&path, &b)) {
+    println("empty path");
+    return 1;
+  }
   var bw: float32 = canvas_maxf(b.x1 - b.x0, 1.0e-3);
   var bh: float32 = canvas_maxf(b.y1 - b.y0, 1.0e-3);
   var k: float32 = (float32)size * 0.9 / canvas_maxf(bw, bh);

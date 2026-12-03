@@ -1,4 +1,4 @@
-// Text: glyphs match font's rasteriser within 32 levels; skipped without DejaVu Sans.
+// text: glyphs match font's rasteriser within 32 levels. skipped without DejaVu Sans
 
 import "std/io";
 import "std/mem";
@@ -60,14 +60,26 @@ fn main() -> int32 {
   var wi: float32 = canvas_measure_text(&face, "i", 40.0);
   t_ok("measure", wf > 0.0 && wi > 0.0);
   t_ok("ligature", wfi <= wf + wi + 0.01);
-  t_ok("kerning", canvas_measure_text(&face, "AV", 40.0) < canvas_measure_text(&face, "A", 40.0) + canvas_measure_text(&face, "V", 40.0));
+  t_ok(
+    "kerning",
+    canvas_measure_text(&face, "AV", 40.0) <
+    canvas_measure_text(&face, "A", 40.0) + canvas_measure_text(&face, "V", 40.0)
+  );
   var path: CanvasPath;
   var adv: float32 = canvas_text_path(&face, "Hello", 0.0, 0.0, 20.0, &path);
   t_near("text path advance", adv, canvas_measure_text(&face, "Hello", 20.0), 0.001);
   t_ok("text path has outlines", path.nverbs > 20);
   var st: CanvasStroke = canvas_stroke(1.0);
-  t_eq("stroke text", (int64)canvas_stroke_text(&ctx, &face, "Hi", 5.0, 50.0, 30.0, &st, &paint), 0);
-  t_eq("bad face", (int64)canvas_fill_text(&ctx, (FontFace*)0, "x", 0.0, 0.0, 10.0, &paint), (int64)CANVAS_E_ARG);
+  t_eq(
+    "stroke text",
+    (int64)canvas_stroke_text(&ctx, &face, "Hi", 5.0, 50.0, 30.0, &st, &paint),
+    0
+  );
+  t_eq(
+    "bad face",
+    (int64)canvas_fill_text(&ctx, (FontFace*)0, "x", 0.0, 0.0, 10.0, &paint),
+    (int64)CANVAS_E_ARG
+  );
   canvas_path_free(&path);
   canvas_free(&ctx);
   canvas_pixmap_free(&pm);

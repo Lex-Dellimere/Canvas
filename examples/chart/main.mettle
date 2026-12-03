@@ -1,4 +1,4 @@
-// chart: a line chart with a gradient area, dashed grid and round markers, saved as chart.png.
+// chart: a line chart with a gradient area, dashed grid and round markers, saved as chart.png
 
 import "std/io";
 import "canvas/image";
@@ -28,7 +28,11 @@ fn main() -> int32 {
   for i in 0..12 {
     var x: float32 = 40.0 + (float32)i * 52.7;
     var y: float32 = 320.0 - vals[i] * 280.0;
-    if (i == 0) { canvas_move_to(&path, x, y); } else { canvas_line_to(&path, x, y); }
+    if (i == 0) {
+      canvas_move_to(&path, x, y);
+    } else {
+      canvas_line_to(&path, x, y);
+    }
   }
   var area: CanvasPath;
   canvas_path_append(&area, &path);

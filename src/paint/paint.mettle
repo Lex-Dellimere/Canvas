@@ -1,4 +1,4 @@
-// CanvasPaint: the gradient if set, else the pattern if set, else the solid color.
+// the CanvasPaint type: the gradient if set, else the pattern if set, else the solid color
 
 import "../core/color";
 import "gradient";
@@ -9,7 +9,7 @@ export struct CanvasPaint {
   color: CanvasColor;
   gradient: CanvasGradient*;
   pattern: CanvasPattern*;
-  blend: int32;          // a CANVAS_* blend mode; source-over by default
+  blend: int32;          // a CANVAS_* blend mode, source-over by default
   opacity: float32;      // 0 to 1, multiplies the source alpha
   anti_alias: bool;
 }

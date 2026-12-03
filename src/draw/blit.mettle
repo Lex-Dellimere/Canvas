@@ -1,4 +1,4 @@
-// The blitter: shades spans from the rasteriser and blends them through coverage and the clip mask.
+// the blitter: shades spans from the rasteriser and blends them through coverage and the clip mask
 
 import "std/mem";
 import "../core/base";
@@ -28,8 +28,13 @@ export struct CanvasBlit {
   blend: int32;
   colors: uint32*;
   cap_colors: int64;
-  la: float32; lb: float32; lc: float32;
-  ra: float32; rcdx: float32; rcdy: float32; rdr: float32;
+  la: float32;
+  lb: float32;
+  lc: float32;
+  ra: float32;
+  rcdx: float32;
+  rcdy: float32;
+  rdr: float32;
 }
 
 export fn canvas_blit_free(b: CanvasBlit*) {
@@ -38,9 +43,15 @@ export fn canvas_blit_free(b: CanvasBlit*) {
   b->cap_colors = 0;
 }
 
-/// Sets up the blitter for paint p drawn under transform m. Returns false
-/// when nothing will be drawn (or memory ran out).
-export fn canvas_blit_setup(b: CanvasBlit*, pm: CanvasPixmap*, mask: uint8*, p: CanvasPaint*, m: CanvasTransform) -> bool {
+/// sets up the blitter for paint p drawn under transform m. returns false
+/// when nothing will be drawn (or memory ran out)
+export fn canvas_blit_setup(
+  b: CanvasBlit*,
+  pm: CanvasPixmap*,
+  mask: uint8*,
+  p: CanvasPaint*,
+  m: CanvasTransform
+) -> bool {
   b->pm = pm;
   b->mask = mask;
   b->mask_stride = (int64)pm->width;
@@ -53,7 +64,10 @@ export fn canvas_blit_setup(b: CanvasBlit*, pm: CanvasPixmap*, mask: uint8*, p: 
   if ((int64)pm->width > b->cap_colors) {
     if (b->colors != 0) { free(b->colors); }
     b->colors = (uint32*)malloc((int64)pm->width * 4);
-    if (b->colors == 0) { b->cap_colors = 0; return false; }
+    if (b->colors == 0) {
+      b->cap_colors = 0;
+      return false;
+    }
     b->cap_colors = (int64)pm->width;
   }
   b->kind = K_SOLID;
@@ -61,20 +75,27 @@ export fn canvas_blit_setup(b: CanvasBlit*, pm: CanvasPixmap*, mask: uint8*, p: 
   if (p->gradient != 0) {
     var g: CanvasGradient* = p->gradient;
     b->g = g;
-    if (g->nstops == 0) { b->kind = K_NONE; b->solid = 0; }
+    if (g->nstops == 0) {
+      b->kind = K_NONE;
+      b->solid = 0;
+    }
     else {
       b->lut = canvas_gradient_lut(g, op);
       if (b->lut == 0) { return false; }
       var full: CanvasTransform = canvas_t_mul(m, g->m);
       if (!canvas_t_invert(full, &b->inv)) { return false; }
       b->kind = g->kind;
-      if (g->nstops == 1) { b->kind = K_SOLID; b->solid = b->lut[0]; }
+      if (g->nstops == 1) {
+        b->kind = K_SOLID;
+        b->solid = b->lut[0];
+      }
       if (g->kind == CANVAS_LINEAR) {
         var dx: float32 = g->x1 - g->x0;
         var dy: float32 = g->y1 - g->y0;
         var l2: float32 = dx * dx + dy * dy;
         if (!(l2 > 0.0)) {
-          b->kind = K_SOLID; b->solid = b->lut[CANVAS_LUT_SIZE - 1];
+          b->kind = K_SOLID;
+          b->solid = b->lut[CANVAS_LUT_SIZE - 1];
         } else {
           var iv: CanvasTransform = b->inv;
           b->la = (iv.a * dx + iv.b * dy) / l2;
@@ -87,13 +108,16 @@ export fn canvas_blit_setup(b: CanvasBlit*, pm: CanvasPixmap*, mask: uint8*, p: 
         b->rdr = g->r1 - g->r0;
         b->ra = b->rcdx * b->rcdx + b->rcdy * b->rcdy - b->rdr * b->rdr;
         if (b->rcdx == 0.0 && b->rcdy == 0.0 && b->rdr == 0.0) {
-          b->kind = K_SOLID; b->solid = b->lut[CANVAS_LUT_SIZE - 1];
+          b->kind = K_SOLID;
+          b->solid = b->lut[CANVAS_LUT_SIZE - 1];
         }
       }
     }
   } else if (p->pattern != 0) {
     var pt: CanvasPattern* = p->pattern;
-    if (pt->pm == 0 || pt->pm->data == 0 || pt->pm->width <= 0 || pt->pm->height <= 0) { return false; }
+    if (pt->pm == 0 || pt->pm->data == 0 || pt->pm->width <= 0 || pt->pm->height <= 0) {
+      return false;
+    }
     b->pat = pt;
     var full2: CanvasTransform = canvas_t_mul(m, pt->m);
     if (!canvas_t_invert(full2, &b->inv)) { return false; }
@@ -145,7 +169,10 @@ fn sample(b: CanvasBlit*, gx: float32, gy: float32) -> uint32 {
   var pm: CanvasPixmap* = pt->pm;
   var w: int32 = pm->width;
   var h: int32 = pm->height;
-  if (!canvas_finite(gx) || !canvas_finite(gy) || gx < -1.0e8 || gx > 1.0e8 || gy < -1.0e8 || gy > 1.0e8) { return 0; }
+  if (!canvas_finite(gx) || !canvas_finite(gy) || gx < -1.0e8 || gx > 1.0e8 || gy < -1.0e8 ||
+      gy > 1.0e8) {
+    return 0;
+  }
   if (pt->filter == CANVAS_NEAREST) {
     var ix: int32 = canvas_wrap_index(canvas_floor_i(gx), w, pt->spread_x);
     var iy: int32 = canvas_wrap_index(canvas_floor_i(gy), h, pt->spread_y);
@@ -164,7 +191,10 @@ fn sample(b: CanvasBlit*, gx: float32, gy: float32) -> uint32 {
   var xb: int32 = canvas_wrap_index(x0 + 1, w, pt->spread_x);
   var ya: int32 = canvas_wrap_index(y0, h, pt->spread_y);
   var yb: int32 = canvas_wrap_index(y0 + 1, h, pt->spread_y);
-  var c00: uint32 = 0; var c10: uint32 = 0; var c01: uint32 = 0; var c11: uint32 = 0;
+  var c00: uint32 = 0;
+  var c10: uint32 = 0;
+  var c01: uint32 = 0;
+  var c11: uint32 = 0;
   if (ya >= 0) {
     if (xa >= 0) { c00 = fetch(pm, xa, ya); }
     if (xb >= 0) { c10 = fetch(pm, xb, ya); }
@@ -212,7 +242,8 @@ fn shade(b: CanvasBlit*, x: int32, y: int32, n: int32) {
     var g: CanvasGradient* = b->g;
     var a: float32 = b->ra;
     var guess: float32 = 0.0;
-    var lin: bool = canvas_absf(a) < 1.0e-6 * (b->rcdx * b->rcdx + b->rcdy * b->rcdy + b->rdr * b->rdr);
+    var lin: bool = canvas_absf(a) <
+        1.0e-6 * (b->rcdx * b->rcdx + b->rcdy * b->rcdy + b->rdr * b->rdr);
     for i in 0..n {
       var pdx: float32 = gx - g->x0;
       var pdy: float32 = gy - g->y0;
@@ -235,7 +266,11 @@ fn shade(b: CanvasBlit*, x: int32, y: int32, n: int32) {
           guess = sq0;
           var hi0: float32 = (bb + sq0) / a;
           var lo0: float32 = (bb - sq0) / a;
-          if (a < 0.0) { var tt: float32 = hi0; hi0 = lo0; lo0 = tt; }
+          if (a < 0.0) {
+            var tt: float32 = hi0;
+            hi0 = lo0;
+            lo0 = tt;
+          }
           if (g->r0 + hi0 * b->rdr >= 0.0) { col = lut_at(b, hi0); }
           else if (g->r0 + lo0 * b->rdr >= 0.0) { col = lut_at(b, lo0); }
         }
@@ -305,10 +340,16 @@ export fn canvas_blit_span(ctx: rawptr, y: int32, x: int32, n: int32, cov: uint8
         var j0: int32 = i0;
         while (j0 < n && cov[j0] == 255) { j0 = j0 + 1; }
         if (sa0 == 255) {
-          while (i0 < j0) { row[i0] = src; i0 = i0 + 1; }
+          while (i0 < j0) {
+            row[i0] = src;
+            i0 = i0 + 1;
+          }
         } else {
           var inv0: uint32 = 255 - sa0;
-          while (i0 < j0) { row[i0] = src + scale4(row[i0], inv0); i0 = i0 + 1; }
+          while (i0 < j0) {
+            row[i0] = src + scale4(row[i0], inv0);
+            i0 = i0 + 1;
+          }
         }
         continue;
       }
@@ -333,7 +374,10 @@ export fn canvas_blit_span(ctx: rawptr, y: int32, x: int32, n: int32, cov: uint8
       if (c != 255) { s = scale4(s, c); }
       var sa: uint32 = s >> 24;
       if (sa == 0) { continue; }
-      if (sa == 255) { row[i] = s; continue; }
+      if (sa == 255) {
+        row[i] = s;
+        continue;
+      }
       row[i] = s + scale4(row[i], 255 - sa);
     }
     return;
@@ -350,8 +394,8 @@ export fn canvas_blit_span(ctx: rawptr, y: int32, x: int32, n: int32, cov: uint8
     var d: uint32 = row[i];
     if (bgra) { d = canvas_swap_rb(d); }
     if (b->blend == CANVAS_PLUS && c2 != 255) {
-      // plus clamps, so coverage scales the source first (W3C
-      // Compositing: shape multiplies source alpha before compositing)
+      // plus clamps, so coverage scales the source first
+      // (W3C Compositing: shape multiplies source alpha before compositing)
       s2 = scale4(s2, c2);
       c2 = 255;
     }
@@ -368,7 +412,11 @@ export fn canvas_blit_span(ctx: rawptr, y: int32, x: int32, n: int32, cov: uint8
   }
 }
 
-export struct CanvasMaskSink { dst: uint8*; old: uint8*; stride: int64; }
+export struct CanvasMaskSink {
+  dst: uint8*;
+  old: uint8*;
+  stride: int64;
+}
 
 export fn canvas_mask_span(ctx: rawptr, y: int32, x: int32, n: int32, cov: uint8*) {
   var m: CanvasMaskSink* = (CanvasMaskSink*)ctx;

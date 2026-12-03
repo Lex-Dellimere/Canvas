@@ -1,4 +1,4 @@
-// canvas/canvas: 2D vector drawing into RGBA pixmaps. See docs/api.md.
+// canvas/canvas: 2D vector drawing into RGBA pixmaps. see docs/api.md
 import "canvas/core/base";
 import "canvas/core/color";
 import "canvas/core/pixmap";

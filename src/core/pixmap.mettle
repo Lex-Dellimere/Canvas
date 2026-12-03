@@ -1,4 +1,4 @@
-// CanvasPixmap: premultiplied 8-bit RGBA or BGRA pixels, rows top to bottom.
+// the CanvasPixmap type: premultiplied 8-bit RGBA or BGRA pixels, rows top to bottom
 
 import "std/mem";
 import "base";
@@ -33,8 +33,15 @@ export fn canvas_pixmap_new(pm: CanvasPixmap*, w: int32, h: int32) -> int32 {
   return CANVAS_OK;
 }
 
-/// Wraps memory you own (premultiplied pixels). stride 0 means w * 4.
-export fn canvas_pixmap_wrap(pm: CanvasPixmap*, data: uint8*, w: int32, h: int32, stride: int64, order: int32) -> int32 {
+/// wraps memory you own (premultiplied pixels). stride 0 means w * 4
+export fn canvas_pixmap_wrap(
+  pm: CanvasPixmap*,
+  data: uint8*,
+  w: int32,
+  h: int32,
+  stride: int64,
+  order: int32
+) -> int32 {
   if (pm == 0) { return CANVAS_E_ARG; }
   memset(pm, 0, sizeof(CanvasPixmap));
   if (data == 0 || w <= 0 || h <= 0) { return CANVAS_E_ARG; }
@@ -52,7 +59,7 @@ export fn canvas_pixmap_wrap(pm: CanvasPixmap*, data: uint8*, w: int32, h: int32
   return CANVAS_OK;
 }
 
-/// Frees the pixels if owned and empties the pixmap.
+/// frees the pixels if owned and empties the pixmap
 export fn canvas_pixmap_free(pm: CanvasPixmap*) {
   if (pm == 0) { return; }
   if (pm->owned && pm->data != 0) { free(pm->data); }
@@ -63,8 +70,8 @@ export fn canvas_pixmap_free(pm: CanvasPixmap*) {
   return (uint32*)(pm->data + (int64)y * pm->stride);
 }
 
-/// The premultiplied pixel at (x, y) with red in the low byte, whatever
-/// the storage order. 0 outside the pixmap.
+/// the premultiplied pixel at (x, y) with red in the low byte, whatever
+/// the storage order. 0 outside the pixmap
 export fn canvas_pixmap_get(pm: CanvasPixmap*, x: int32, y: int32) -> uint32 {
   if (pm == 0 || pm->data == 0) { return 0; }
   if (x < 0 || y < 0 || x >= pm->width || y >= pm->height) { return 0; }
@@ -95,14 +102,18 @@ export fn canvas_pixmap_fill(pm: CanvasPixmap*, c: CanvasColor) {
   }
 }
 
-/// An owned, packed copy of src.
+/// an owned, packed copy of src
 export fn canvas_pixmap_copy(src: CanvasPixmap*, dst: CanvasPixmap*) -> int32 {
   if (src == 0 || dst == 0 || src->data == 0) { return CANVAS_E_ARG; }
   var rc: int32 = canvas_pixmap_new(dst, src->width, src->height);
   if (rc != CANVAS_OK) { return rc; }
   dst->order = src->order;
   for y in 0..src->height {
-    memcpy(dst->data + (int64)y * dst->stride, src->data + (int64)y * src->stride, (int64)src->width * 4);
+    memcpy(
+      dst->data + (int64)y * dst->stride,
+      src->data + (int64)y * src->stride,
+      (int64)src->width * 4
+    );
   }
   return CANVAS_OK;
 }

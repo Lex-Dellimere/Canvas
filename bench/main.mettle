@@ -1,4 +1,4 @@
-// Benchmark of the same drawing work as tools/bench_ref.py does with cairo.
+// benchmark of the same drawing work as tools/bench_ref.py does with cairo
 
 import "std/io";
 import "std/bench";
@@ -32,7 +32,11 @@ fn polyline(ctx: CanvasContext*, path: CanvasPath*) {
     if (y < 10.0) { y = 10.0; }
     if (y > 758.0) { y = 758.0; }
     var x: float32 = (float32)i * 1024.0 / 20000.0;
-    if (i == 0) { canvas_move_to(path, x, y); } else { canvas_line_to(path, x, y); }
+    if (i == 0) {
+      canvas_move_to(path, x, y);
+    } else {
+      canvas_line_to(path, x, y);
+    }
   }
   var st: CanvasStroke = canvas_stroke(1.5);
   var p: CanvasPaint = canvas_paint_hex(0x2060c0ff);
@@ -47,7 +51,15 @@ fn curves(ctx: CanvasContext*, path: CanvasPath*) {
   for i in 0..200 {
     canvas_path_reset(path);
     canvas_move_to(path, rnd() * 1024.0, rnd() * 768.0);
-    canvas_cubic_to(path, rnd() * 1024.0, rnd() * 768.0, rnd() * 1024.0, rnd() * 768.0, rnd() * 1024.0, rnd() * 768.0);
+    canvas_cubic_to(
+      path,
+      rnd() * 1024.0,
+      rnd() * 768.0,
+      rnd() * 1024.0,
+      rnd() * 768.0,
+      rnd() * 1024.0,
+      rnd() * 768.0
+    );
     var p: CanvasPaint = canvas_paint(canvas_rgba(rnd(), rnd(), rnd(), 1.0));
     canvas_stroke_path(ctx, path, &st, &p);
   }
